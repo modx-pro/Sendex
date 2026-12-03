@@ -105,8 +105,11 @@ class SendexProcessorAclTest extends TestCase
         foreach ($files as $file) {
             $source = file_get_contents($base . $file);
             $this->assertStringContainsString('public function checkPermissions()', $source, $file);
-            $this->assertStringContainsString("hasPermission('view_sendex')", $source, $file);
-            $this->assertStringContainsString("hasPermission('view_document')", $source, $file);
+            $this->assertMatchesRegularExpression(
+                "/hasPermission\\('view_sendex'\\)\\s*\\|\\|\\s*\\\$this->modx->hasPermission\\('view_document'\\)/",
+                $source,
+                $file
+            );
         }
     }
 }
