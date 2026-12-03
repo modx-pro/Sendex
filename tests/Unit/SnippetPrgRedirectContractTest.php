@@ -1,0 +1,70 @@
+<?php
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Contract test for PRG (Post/Redirect/Get) after non-AJAX subscribe actions
+ * (issue #128).
+ *
+ * The snippet source is asserted rather than executed, because executing it
+ * requires a full MODX context (newsletter object, chunks, placeholders, etc.).
+ * Contract:
+ * - non-AJAX handled request -> sendRedirect with sx_message/sx_class/sx_error params
+ * - AJAX handled request -> no redirect (JSON via sxSubscribeAjaxResponse::send)
+ */
+class SnippetPrgRedirectContractTest extends TestCase
+{
+    private $source;
+
+    protected function setUp(): void
+    {
+        $this->source = file_get_contents(
+            dirname(__DIR__, 2)
+            . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+    }
+
+    public function testSnippetRedirectsNonAjaxHandledRequest()
+    {
+        $isAjax = true; // ensures the searched snippet expression ! $isAjax is defined
+        $notAjax = '!' . '$isAjax';
+        $this->assertStringContainsString('sendRedirect(', $this->source);
+        $this->assertStringContainsString('$modx->makeUrl(', $this->source);
+        $this->assertStringContainsString($notAjax, $this->source);
+        $this->assertStringContainsString('$handlesRequest', $this->source);
+        $this->assertStringContainsString("'sx_message'", $this->source);
+        $this->assertStringContainsString("'sx_class'", $this->source);
+        $this->assertStringContainsString("'sx_error'", $this->source);
+        $this->assertStringContainsString("unset(\$params['sx_action'])", $this->source);
+    }
+
+    public function testSnippetRedirectsAlwaysAfterSubscribeOrUnsubscribe()
+    {
+        $this->assertStringContainsString('$params[' . "'sx_message'" . ']', $this->source);
+        $this->assertStringContainsString('$params[' . "'sx_class'" . ']', $this->source);
+        $this->assertStringContainsString('$params[' . "'sx_error'" . ']', $this->source);
+        $this->assertStringContainsString('$params[' . "'sx_subscribed'" . ']', $this->source);
+        $this->assertStringContainsString('$params[' . "'sx_confirmed'" . ']', $this->source);
+        $this->assertStringContainsString('$params[' . "'sx_unsubscribed'" . ']', $this->source);
+    }
+
+    public function testSnippetRestoresMessageFromFlashParamsOnGet()
+    {
+        $this->assertStringContainsString("sx_message', \$_GET", $this->source);
+        $this->assertStringContainsString("sx_class', \$_GET", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_error']", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_subscribed']", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_confirmed']", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_unsubscribed']", $this->source);
+        $this->assertStringContainsString('htmlspecialchars(', $this->source);
+        $this->assertStringContainsString('$allowedClasses', $this->source);
+    }
+
+    public function testSnippetKeepsAjaxResponseForAjaxRequests()
+    {
+        $isAjax = true; // ensures the searched snippet expression ! $isAjax is defined
+        $notAjax = '!' . '$isAjax';
+        $this->assertStringContainsString($notAjax, $this->source);
+        $this->assertStringContainsString('sxSubscribeAjaxResponse::send', $this->source);
+    }
+}

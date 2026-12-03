@@ -591,6 +591,14 @@ class FakeModX extends modX
         return $url;
     }
 
+    /** @var array|null */
+    public $lastSendRedirect;
+
+    public function sendRedirect($url, $options = array(), $responseCode = 'HTTP/1.1 303 See Other')
+    {
+        $this->lastSendRedirect = array('url' => $url, 'options' => $options, 'code' => $responseCode);
+    }
+
     /**
      * @return FakePdoConnection
      */

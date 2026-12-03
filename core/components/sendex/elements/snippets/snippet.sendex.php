@@ -53,9 +53,34 @@ $placeholders['class'] = '';
 $placeholders['error'] = 0;
 $placeholders['widget_key'] = $widgetKey;
 $placeholders['csrf_token'] = $csrfRequired ? sxSubscribeCsrf::token() : '';
+
 $newsletterId = (int) $id;
 $handlesRequest = !empty($_REQUEST['sx_action'])
     && sxSubscribeAjaxResponse::matchesRequest($newsletterId, $widgetKey, $_REQUEST);
+
+// Restore a previously flashed result from a PRG redirect (non-AJAX GET)
+// so the success/error message survives a browser refresh without
+// re-submitting the POST action.
+// Only $_GET is read: after a redirect the parameters flow via the URL
+// query string, so POST/COOKIE data must not pollute the restored message.
+if (!$isAjax && !$handlesRequest) {
+    $flashMessage = (string) $modx->getOption('sx_message', $_GET, '');
+    if (strlen($flashMessage) > 500) {
+        $flashMessage = substr($flashMessage, 0, 500);
+    }
+    $placeholders['message'] = htmlspecialchars($flashMessage, ENT_QUOTES, 'UTF-8');
+    $flashClass = (string) $modx->getOption('sx_class', $_GET, '');
+    $allowedClasses = array(
+        '',
+        'sendex-error',
+        (string) $modx->getOption('msgClass', $scriptProperties, 'active'),
+    );
+    $placeholders['class'] = in_array($flashClass, $allowedClasses, true) ? $flashClass : '';
+    $placeholders['error'] = !empty($_GET['sx_error']) ? 1 : 0;
+    $placeholders['sx_subscribed'] = !empty($_GET['sx_subscribed']) ? 1 : 0;
+    $placeholders['sx_confirmed'] = !empty($_GET['sx_confirmed']) ? 1 : 0;
+    $placeholders['sx_unsubscribed'] = !empty($_GET['sx_unsubscribed']) ? 1 : 0;
+}
 $isAuthenticated = $modx->user->isAuthenticated($modx->context->key);
 if ($isAuthenticated) {
     $placeholders = sxUserProfile::authenticatedPlaceholders($modx, $modx->user, $placeholders);
@@ -65,6 +90,14 @@ if ($handlesRequest) {
     $params = $_GET;
     unset($params[$modx->getOption('request_param_alias')]);
     unset($params[$modx->getOption('request_param_id')]);
+    unset(
+        $params['sx_message'],
+        $params['sx_class'],
+        $params['sx_error'],
+        $params['sx_subscribed'],
+        $params['sx_confirmed'],
+        $params['sx_unsubscribed']
+    );
     $eventSource = $isAjax ? 'ajax' : 'snippet';
     $action = (string) $modx->getOption('sx_action', $_REQUEST, '');
     $method = strtoupper((string) $modx->getOption('REQUEST_METHOD', $_SERVER, 'GET'));
@@ -207,13 +240,37 @@ if ($handlesRequest) {
     }
 
     unset($params['sx_action']);
-    if (!$isAjax && empty($placeholders['message'])) {
-        $modx->sendRedirect($modx->makeUrl(
+    if (!$isAjax && $handlesRequest) {
+        if (empty($modx->resource)) {
+            $modx->log(
+                MODX_LOG_LEVEL_ERROR,
+                '[Sendex] Cannot redirect: $modx->resource is null'
+            );
+            return $output ?? $placeholders;
+        }
+
+        $params['sx_message']  = $placeholders['message'];
+        $params['sx_class']    = $placeholders['class'];
+        $params['sx_error']    = $placeholders['error'];
+        $params['sx_subscribed'] = !empty($params['sx_subscribed']) ? 1 : 0;
+        $params['sx_confirmed'] = !empty($params['sx_confirmed']) ? 1 : 0;
+        $params['sx_unsubscribed'] = !empty($params['sx_unsubscribed']) ? 1 : 0;
+        unset($params['email'], $params['hash'], $params['code']);
+
+        $url = $modx->makeUrl(
             $modx->resource->id,
             $modx->context->key,
             $params,
             'full'
-        ));
+        );
+        if ($url !== '' && $url !== false) {
+            $modx->sendRedirect($url);
+        } else {
+            $modx->log(
+                MODX_LOG_LEVEL_ERROR,
+                '[Sendex] makeUrl() returned an empty URL; falling back to render'
+            );
+        }
     }
 }
 
