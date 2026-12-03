@@ -29,6 +29,30 @@ class NewsletterGetListQueryTest extends TestCase
         $this->assertSame(1, $query->where['active']);
     }
 
+    public function testApplyFiltersEscapesLikeWildcards()
+    {
+        $query = new FakeQuery('sxNewsletter');
+
+        sxNewsletterListQuery::applyFilters($query, array(
+            'query' => '100%_sale',
+        ));
+
+        $this->assertSame('%100\\%\\_sale%', $query->where['name:LIKE']);
+        $this->assertSame('%100\\%\\_sale%', $query->where['OR:description:LIKE']);
+    }
+
+    public function testApplyFiltersIgnoresEmptyQuery()
+    {
+        $query = new FakeQuery('sxNewsletter');
+
+        sxNewsletterListQuery::applyFilters($query, array(
+            'query' => '   ',
+        ));
+
+        $this->assertArrayNotHasKey('name:LIKE', $query->where);
+        $this->assertArrayNotHasKey('OR:description:LIKE', $query->where);
+    }
+
     public function testEnrichRowAddsSubscriberCountAndTemplateName()
     {
         $this->modx->newsletters[] = new sxNewsletter($this->modx);
