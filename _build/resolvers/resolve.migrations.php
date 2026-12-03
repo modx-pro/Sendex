@@ -112,7 +112,7 @@ if ($object->xpdo) {
 
                 try {
                     $manager->migrate('production');
-                } catch (Exception $migrateEx) {
+                } catch (Throwable $migrateEx) {
                     $modx->log(
                         modX::LOG_LEVEL_ERROR,
                         '[Sendex] Migration execution failed: ' . $migrateEx->getMessage()
@@ -130,7 +130,7 @@ if ($object->xpdo) {
                 }
 
                 $modx->log(modX::LOG_LEVEL_INFO, '[Sendex] Database migrations completed');
-            } catch (Exception $e) {
+            } catch (Throwable $e) {
                 $success = false;
                 $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Migration error: ' . $e->getMessage());
                 $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Stack trace: ' . $e->getTraceAsString());

@@ -242,4 +242,43 @@ class ResolveMigrationsContractTest extends TestCase
         $this->assertSame('0', $setting->value);
         $this->assertFalse($setting->saved);
     }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testResolverReturnsFalseWhenMigrationThrowsError()
+    {
+        $tmp = sys_get_temp_dir() . '/sendex-migrations-error-' . uniqid('', true);
+        $componentPath = $tmp . '/components/sendex/';
+        @mkdir($componentPath . 'vendor', 0777, true);
+        @mkdir($componentPath . 'migrations', 0777, true);
+        file_put_contents($componentPath . 'vendor/autoload.php', "<?php\n");
+        file_put_contents(
+            $componentPath . 'phinx.php',
+            "<?php\nreturn array('paths'=>array('migrations'=>'migrations'),'environments'=>array('default_migration_table'=>'migrations','production'=>array()));\n"
+        );
+
+        if (!defined('MODX_CORE_PATH')) {
+            define('MODX_CORE_PATH', $tmp . '/');
+        }
+
+        require_once __DIR__ . '/Support/ResolverMigrationsPhinxStubsError.php';
+
+        $modx = new FakeModX();
+        $object = new stdClass();
+        $object->xpdo = $modx;
+        $options = array(xPDOTransport::PACKAGE_ACTION => xPDOTransport::ACTION_UPGRADE);
+
+        $result = require dirname(__DIR__, 2) . '/_build/resolvers/resolve.migrations.php';
+
+        $this->assertFalse($result);
+        $messages = array_column($modx->logs, 1);
+        $this->assertNotEmpty(array_filter($messages, function ($m) {
+            return strpos($m, 'Migration execution failed') !== false;
+        }));
+        $this->assertNotEmpty(array_filter($messages, function ($m) {
+            return strpos($m, 'Database migrations FAILED; package installation/upgrade is incomplete.') !== false;
+        }));
+    }
 }
