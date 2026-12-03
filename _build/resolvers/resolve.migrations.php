@@ -43,6 +43,8 @@ function sendexReconnectMigrations($modx)
 /** @var array $options */
 /** @var modX $modx */
 
+$success = true;
+
 if ($object->xpdo) {
     $modx = $object->xpdo;
 
@@ -65,11 +67,13 @@ if ($object->xpdo) {
                     modX::LOG_LEVEL_ERROR,
                     '[Sendex] Run "composer install --no-dev" in: ' . $componentPath . ' before building the package.'
                 );
+                $success = false;
                 break;
             }
 
             if (!file_exists($phinxConfig)) {
                 $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Phinx config not found at: ' . $phinxConfig);
+                $success = false;
                 break;
             }
 
@@ -83,6 +87,7 @@ if ($object->xpdo) {
                 $configArray = require $phinxConfig;
                 if (!isset($configArray['paths']['migrations'])) {
                     $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Invalid Phinx config: missing migrations path');
+                    $success = false;
                     break;
                 }
 
@@ -114,13 +119,18 @@ if ($object->xpdo) {
 
                 $modx->log(modX::LOG_LEVEL_INFO, '[Sendex] Database migrations completed');
             } catch (Exception $e) {
+                $success = false;
                 $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Migration error: ' . $e->getMessage());
                 $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Stack trace: ' . $e->getTraceAsString());
+                $modx->log(
+                    modX::LOG_LEVEL_ERROR,
+                    '[Sendex] Database migrations FAILED; package installation/upgrade is incomplete.'
+                );
             }
 
             sendexReconnectMigrations($modx);
 
-            if ($options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UPGRADE) {
+            if ($success && $options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UPGRADE) {
                 /** @var modSystemSetting $csrfSetting */
                 $csrfSetting = $modx->getObject('modSystemSetting', array('key' => 'sendex_csrf_protect'));
                 if ($csrfSetting) {
@@ -153,4 +163,4 @@ if ($object->xpdo) {
     }
 }
 
-return true;
+return $success;

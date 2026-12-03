@@ -68,4 +68,13 @@ class FakePdoConnection
 
         return new FakePdoStatement($this->modx, $this, $sql);
     }
+
+    /**
+     * @param string $sql
+     * @return FakePdoStatement
+     */
+    public function query($sql)
+    {
+        return new FakePdoStatement($this->modx, $this, $sql);
+    }
 }

@@ -72,10 +72,26 @@ class FakeModX extends modX
     /** @var FakePdoConnection|null */
     public $fakeConnection;
 
+    /** @var mixed */
+    public $pdo = null;
+
+    /** @var object|null */
+    public $connection = null;
+
     public function __construct()
     {
         $this->services['registry'] = new FakeRegistry($this);
         $this->services['parser'] = new modParser();
+    }
+
+    /**
+     * @return bool
+     */
+    public function connect()
+    {
+        $this->pdo = new FakePdoConnection($this);
+        $this->connection = (object) array('pdo' => $this->pdo);
+        return true;
     }
 
     /**
