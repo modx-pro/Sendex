@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated dev/runtime dependencies to resolve Dependabot advisories: `squizlabs/php_codesniffer` 3.13.4 → 3.13.6, `symfony/config` v5.4.46 → v5.4.56, `symfony/filesystem` v5.4.45 → v5.4.56.
 
 ### Fixed
+- [#145] Legacy delete-strategy queue delivery no longer silently loses an item when requeue save fails after a mail error; the failure is logged with queue context and surfaced as an explicit delivery error.
 - [#144] Guest confirm flow no longer sends a confirmation email when the confirm hash could not be stored in the registry; `checkEmail()` logs the failure and returns a controlled error.
 - [#143] Snippet PRG fallback no longer returns a placeholders array when `$modx->resource` is null; it logs the redirect failure and falls through to the normal string render path.
 - [#133] `sxQueueSchema::ensureClaimFields()` now uses a MODX cache flag after successful schema check, so normal web/mgr/cron bootstrap no longer runs `SHOW COLUMNS` on every request; resolver clears the cache on install/upgrade and the safety backfill for incomplete migrations is preserved.
