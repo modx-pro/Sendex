@@ -103,4 +103,26 @@ class NewsletterCheckEmailTest extends TestCase
         $this->assertSame('error', $result['status']);
         $this->assertNotSame('', $result['message']);
     }
+
+    public function testGuestSubscribeReturnsErrorWhenRegistryStoreFailsForProfileEmail()
+    {
+        $this->modx->profiles[5] = 'profile@example.com';
+        $this->modx->services['registry'] = new class {
+            public function getRegister($name, $class)
+            {
+                return null;
+            }
+        };
+
+        $result = sxSubscribeConfirm::guestSubscribe(
+            new sxNewsletterSubscription($this->newsletter),
+            '',
+            5,
+            1800,
+            true
+        );
+
+        $this->assertSame('error', $result['status']);
+        $this->assertNotSame('', $result['message']);
+    }
 }

@@ -101,7 +101,15 @@ class sxSubscribeConfirm
             return array('status' => 'already');
         }
         if ($response === false) {
-            if (empty($email) || !preg_match('/.+@.+\..+/i', (string) $email)) {
+            $effectiveEmail = $email;
+            if (empty($effectiveEmail) && (int) $userId > 0) {
+                $profile = $subscription->newsletter()->xpdo->getObject(
+                    'modUserProfile',
+                    array('internalKey' => (int) $userId)
+                );
+                $effectiveEmail = $profile ? $profile->get('email') : '';
+            }
+            if (empty($effectiveEmail) || !preg_match('/.+@.+\..+/i', (string) $effectiveEmail)) {
                 return array('status' => 'invalid');
             }
 
