@@ -14,6 +14,12 @@ class FakeCacheManager
     /** @var array<int,array{0:string,1:array}> */
     public $deletes = array();
 
+    /** @var bool */
+    public $deleteResult = true;
+
+    /** @var bool */
+    public $throwOnDelete = false;
+
     /**
      * @param string $key
      * @param array $options
@@ -47,7 +53,12 @@ class FakeCacheManager
     public function delete($key, $options = array())
     {
         $this->deletes[] = array($key, $options);
-        unset($this->store[$key]);
-        return true;
+        if ($this->throwOnDelete) {
+            throw new RuntimeException('Simulated cache delete failure');
+        }
+        if ($this->deleteResult) {
+            unset($this->store[$key]);
+        }
+        return $this->deleteResult;
     }
 }

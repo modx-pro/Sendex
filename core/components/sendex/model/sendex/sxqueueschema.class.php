@@ -54,11 +54,29 @@ class sxQueueSchema
             }
 
             $options = self::getCacheOptions();
+            $deleted = true;
             if (method_exists($cacheManager, 'delete')) {
-                $cacheManager->delete(self::$cacheKey, $options);
+                $deleted = $cacheManager->delete(self::$cacheKey, $options) !== false;
+            }
+
+            if (!$deleted) {
+                self::logCacheErrorMessage(
+                    $xpdo,
+                    'clear queue schema cache',
+                    'cache delete returned false'
+                );
+                self::setCacheSentinel($cacheManager, $options);
             }
         } catch (Throwable $e) {
             self::logCacheError($xpdo, 'clear queue schema cache', $e);
+            try {
+                $cacheManager = self::getCacheManager($xpdo);
+                if ($cacheManager) {
+                    self::setCacheSentinel($cacheManager, self::getCacheOptions());
+                }
+            } catch (Throwable $ignored) {
+                // Safety path: next ensure call will re-probe when cache read fails.
+            }
         }
     }
 
@@ -157,6 +175,17 @@ class sxQueueSchema
      */
     private static function logCacheError($xpdo, $action, $e)
     {
+        self::logCacheErrorMessage($xpdo, $action, $e->getMessage());
+    }
+
+    /**
+     * @param object $xpdo
+     * @param string $action
+     * @param string $message
+     * @return void
+     */
+    private static function logCacheErrorMessage($xpdo, $action, $message)
+    {
         if (!is_object($xpdo) || !method_exists($xpdo, 'log')) {
             return;
         }
@@ -164,8 +193,26 @@ class sxQueueSchema
         $level = defined('modX::LOG_LEVEL_WARN') ? constant('modX::LOG_LEVEL_WARN') : 2;
         $xpdo->log(
             $level,
-            '[Sendex] Failed to ' . $action . ': ' . $e->getMessage()
+            '[Sendex] Failed to ' . $action . ': ' . $message
         );
+    }
+
+    /**
+     * @param object $cacheManager
+     * @param array<string,mixed> $options
+     * @return void
+     */
+    private static function setCacheSentinel($cacheManager, array $options)
+    {
+        if (!is_object($cacheManager) || !method_exists($cacheManager, 'set')) {
+            return;
+        }
+
+        try {
+            $cacheManager->set(self::$cacheKey, false, 0, $options);
+        } catch (Throwable $e) {
+            // Safety path: next ensure call will re-probe when cache read fails.
+        }
     }
 
     /**
