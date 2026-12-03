@@ -247,30 +247,29 @@ if ($handlesRequest) {
                 MODX_LOG_LEVEL_ERROR,
                 '[Sendex] Cannot redirect: $modx->resource is null'
             );
-            return $output ?? $placeholders;
-        }
-
-        $params['sx_message']  = $placeholders['message'];
-        $params['sx_class']    = $placeholders['class'];
-        $params['sx_error']    = $placeholders['error'];
-        $params['sx_subscribed'] = !empty($params['sx_subscribed']) ? 1 : 0;
-        $params['sx_confirmed'] = !empty($params['sx_confirmed']) ? 1 : 0;
-        $params['sx_unsubscribed'] = !empty($params['sx_unsubscribed']) ? 1 : 0;
-        unset($params['email'], $params['hash'], $params['code']);
-
-        $url = $modx->makeUrl(
-            $modx->resource->id,
-            $modx->context->key,
-            $params,
-            'full'
-        );
-        if ($url !== '' && $url !== false) {
-            $modx->sendRedirect($url);
         } else {
-            $modx->log(
-                MODX_LOG_LEVEL_ERROR,
-                '[Sendex] makeUrl() returned an empty URL; falling back to render'
+            $params['sx_message']  = $placeholders['message'];
+            $params['sx_class']    = $placeholders['class'];
+            $params['sx_error']    = $placeholders['error'];
+            $params['sx_subscribed'] = !empty($params['sx_subscribed']) ? 1 : 0;
+            $params['sx_confirmed'] = !empty($params['sx_confirmed']) ? 1 : 0;
+            $params['sx_unsubscribed'] = !empty($params['sx_unsubscribed']) ? 1 : 0;
+            unset($params['email'], $params['hash'], $params['code']);
+
+            $url = $modx->makeUrl(
+                $modx->resource->id,
+                $modx->context->key,
+                $params,
+                'full'
             );
+            if ($url !== '' && $url !== false) {
+                $modx->sendRedirect($url);
+            } else {
+                $modx->log(
+                    MODX_LOG_LEVEL_ERROR,
+                    '[Sendex] makeUrl() returned an empty URL; falling back to render'
+                );
+            }
         }
     }
 }
