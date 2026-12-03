@@ -101,9 +101,10 @@ if ($handlesRequest) {
     $eventSource = $isAjax ? 'ajax' : 'snippet';
     $action = (string) $modx->getOption('sx_action', $_REQUEST, '');
     $method = strtoupper((string) $modx->getOption('REQUEST_METHOD', $_SERVER, 'GET'));
+    $isCodeUnsubscribe = $action === 'unsubscribe' && !empty($_REQUEST['code']);
     $mustValidateCsrf = $csrfRequired
-        && $method === 'POST'
-        && in_array($action, array('subscribe', 'unsubscribe'), true);
+        && in_array($action, array('subscribe', 'unsubscribe'), true)
+        && !$isCodeUnsubscribe;
     if ($mustValidateCsrf && !sxSubscribeCsrf::isValid($modx->getOption('sendex_csrf', $_REQUEST, ''))) {
         $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_csrf');
         $placeholders['error'] = 1;
