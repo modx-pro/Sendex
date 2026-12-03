@@ -272,6 +272,62 @@ class NewsletterMailerTest extends TestCase
         $this->assertSame('Subject Bcc:bad@example.com', $message['email_subject']);
     }
 
+    public function testBuildMessageFallsBackWhenSubjectSanitizesToEmpty()
+    {
+        $newsletter = new TestableNewsletter($this->modx);
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 1,
+            'newsletter_id' => 10,
+            'user_id'       => 0,
+            'email'         => 'guest@example.com',
+        ));
+
+        $message = sxNewsletterMailer::buildMessage(
+            $newsletter,
+            $subscriber,
+            "\r\n\x00",
+            '<p>Body</p>',
+            $this->modx
+        );
+
+        $this->assertSame('No subject', $message['email_subject']);
+    }
+
+    public function testBuildActivationMessageFallsBackWhenSubjectSanitizesToEmpty()
+    {
+        $message = sxNewsletterMailer::buildActivationMessage(
+            $this->modx,
+            'guest@example.com',
+            array(
+                'email_body'    => 'Activate',
+                'email_subject' => "\r\n\x00",
+            )
+        );
+
+        $this->assertSame('sendex_subscribe_activate_subject', $message['email_subject']);
+    }
+
+    public function testMessageFromQueueFallsBackWhenSubjectSanitizesToEmpty()
+    {
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id'              => 1,
+            'newsletter_id'   => 10,
+            'subscriber_id'   => 1,
+            'email_to'        => 'to@example.com',
+            'email_subject'   => "\r\n\x00",
+            'email_body'      => 'Body',
+            'email_from'      => 'from@example.com',
+            'email_from_name' => 'From',
+            'email_reply'     => 'reply@example.com',
+        ));
+
+        $message = sxNewsletterMailer::messageFromQueue($queue);
+
+        $this->assertSame('No subject', $message['email_subject']);
+    }
+
     public function testConfigureMailerSanitizesHeaderFieldsAsDefenseInDepth()
     {
         $mail = new FakeMail();
