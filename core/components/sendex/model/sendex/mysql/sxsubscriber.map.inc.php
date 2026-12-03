@@ -43,7 +43,7 @@ $xpdo_meta_map['sxSubscriber'] = array(
     'code'          =>
     array(
       'dbtype'    => 'char',
-      'precision' => '40',
+      'precision' => '64',
       'phptype'   => 'string',
       'null'      => true,
       'default'   => '',
