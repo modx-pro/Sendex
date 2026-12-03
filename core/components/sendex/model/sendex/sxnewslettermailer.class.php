@@ -60,7 +60,7 @@ class sxNewsletterMailer
             self::resolveHeaders($newsletter, $xpdo),
             array(
                 'email_to'      => self::sanitizeHeader($subscriber->get('email')),
-                'email_subject' => $subject,
+                'email_subject' => self::sanitizeHeader($subject),
                 'email_body'    => $body,
             )
         );
@@ -81,12 +81,12 @@ class sxNewsletterMailer
         return array(
             'email_to'        => self::sanitizeHeader($to),
             'email_body'      => $xpdo->getOption('email_body', $options, ''),
-            'email_subject'   => $xpdo->getOption(
+            'email_subject'   => self::sanitizeHeader($xpdo->getOption(
                 'email_subject',
                 $options,
                 $xpdo->lexicon('sendex_subscribe_activate_subject'),
                 true
-            ),
+            )),
             'email_from'      => $headers['email_from'],
             'email_from_name' => $headers['email_from_name'],
             'email_reply'     => $headers['email_reply'],
@@ -122,7 +122,7 @@ class sxNewsletterMailer
             'email_body'      => $body,
             'email_from'      => $headers['email_from'],
             'email_from_name' => $headers['email_from_name'],
-            'email_subject'   => self::readField($queue, 'email_subject'),
+            'email_subject'   => self::sanitizeHeader(self::readField($queue, 'email_subject')),
             'email_reply'     => $headers['email_reply'],
         );
     }
@@ -134,11 +134,11 @@ class sxNewsletterMailer
     public static function configureMailer($mail, array $message)
     {
         $mail->set(sxModxCompat::mailConst('BODY'), $message['email_body']);
-        $mail->set(sxModxCompat::mailConst('FROM'), $message['email_from']);
-        $mail->set(sxModxCompat::mailConst('FROM_NAME'), $message['email_from_name']);
-        $mail->set(sxModxCompat::mailConst('SUBJECT'), $message['email_subject']);
-        $mail->address('to', $message['email_to']);
-        $mail->address('reply-to', $message['email_reply']);
+        $mail->set(sxModxCompat::mailConst('FROM'), self::sanitizeHeader($message['email_from']));
+        $mail->set(sxModxCompat::mailConst('FROM_NAME'), self::sanitizeHeader($message['email_from_name']));
+        $mail->set(sxModxCompat::mailConst('SUBJECT'), self::sanitizeHeader($message['email_subject']));
+        $mail->address('to', self::sanitizeHeader($message['email_to']));
+        $mail->address('reply-to', self::sanitizeHeader($message['email_reply']));
         $mail->setHTML(true);
     }
 
