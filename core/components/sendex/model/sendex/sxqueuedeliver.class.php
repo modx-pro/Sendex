@@ -43,13 +43,17 @@ class sxQueueDeliver
             return false;
         }
 
+        $requeueFailed = false;
         if ($claimStrategy === 'lease') {
             self::releaseClaimForRetry($queue);
         } else {
-            self::requeueFromSnapshot($xpdo, $snapshot);
+            $requeueFailed = !self::requeueFromSnapshot($xpdo, $snapshot);
         }
 
         $error = is_string($result) ? $result : 'unknown error';
+        if ($requeueFailed) {
+            $error .= ' | requeue failed: queue item may be lost';
+        }
         $failedParams = array(
             'queue' => $queue,
             'error' => $error,
@@ -63,7 +67,7 @@ class sxQueueDeliver
             );
         }
 
-        return $result;
+        return $requeueFailed ? $error : $result;
     }
 
     /**
@@ -208,24 +212,69 @@ class sxQueueDeliver
     /**
      * @param object $xpdo
      * @param array $snapshot
-     * @return void
+     * @return bool
      */
     private static function requeueFromSnapshot($xpdo, array $snapshot)
     {
         if (empty($snapshot) || !method_exists($xpdo, 'newObject')) {
+            self::logRequeueFailure($xpdo, $snapshot, 'empty snapshot or newObject unavailable');
+
+            return false;
+        }
+
+        $retrySnapshot = $snapshot;
+        unset($retrySnapshot['id']);
+        if (array_key_exists('claimed_at', $retrySnapshot)) {
+            $retrySnapshot['claimed_at'] = null;
+        }
+        if (array_key_exists('expires_at', $retrySnapshot)) {
+            $retrySnapshot['expires_at'] = null;
+        }
+
+        try {
+            $again = $xpdo->newObject('sxQueue');
+            if (!is_object($again)) {
+                self::logRequeueFailure($xpdo, $snapshot, 'newObject returned invalid queue');
+
+                return false;
+            }
+            $again->fromArray($retrySnapshot, '', true, true);
+            if ($again->save() !== false) {
+                return true;
+            }
+            self::logRequeueFailure($xpdo, $snapshot, 'save returned false');
+        } catch (Throwable $e) {
+            self::logRequeueFailure($xpdo, $snapshot, $e->getMessage());
+        }
+
+        return false;
+    }
+
+    /**
+     * @param object $xpdo
+     * @param array $snapshot
+     * @param string $reason
+     * @return void
+     */
+    private static function logRequeueFailure($xpdo, array $snapshot, $reason)
+    {
+        if (!is_object($xpdo) || !method_exists($xpdo, 'log')) {
             return;
         }
 
-        unset($snapshot['id']);
-        if (array_key_exists('claimed_at', $snapshot)) {
-            $snapshot['claimed_at'] = null;
-        }
-        if (array_key_exists('expires_at', $snapshot)) {
-            $snapshot['expires_at'] = null;
-        }
+        $context = array(
+            'id' => isset($snapshot['id']) ? (int) $snapshot['id'] : 0,
+            'newsletter_id' => isset($snapshot['newsletter_id']) ? (int) $snapshot['newsletter_id'] : 0,
+            'subscriber_id' => isset($snapshot['subscriber_id']) ? (int) $snapshot['subscriber_id'] : 0,
+            'hash' => isset($snapshot['hash']) ? (string) $snapshot['hash'] : '',
+            'email_to' => isset($snapshot['email_to']) ? (string) $snapshot['email_to'] : '',
+            'email_subject' => isset($snapshot['email_subject']) ? (string) $snapshot['email_subject'] : '',
+        );
 
-        $again = $xpdo->newObject('sxQueue');
-        $again->fromArray($snapshot, '', true, true);
-        $again->save();
+        $xpdo->log(
+            defined('xPDO::LOG_LEVEL_ERROR') ? constant('xPDO::LOG_LEVEL_ERROR') : 3,
+            '[Sendex] Failed to requeue message after send failure: ' . $reason
+            . ' | context: ' . json_encode($context)
+        );
     }
 }

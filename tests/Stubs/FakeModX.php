@@ -84,6 +84,9 @@ class FakeModX extends modX
     /** @var FakeCacheManager|null */
     public $cacheManager = null;
 
+    /** @var bool */
+    public $queueSaveFail = false;
+
     public function __construct()
     {
         $this->services['registry'] = new FakeRegistry($this);

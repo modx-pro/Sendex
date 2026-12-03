@@ -151,6 +151,32 @@ class QueueClaimTest extends TestCase
         $this->assertSame('legacy-fail@example.com', $this->modx->queues[0]->get('email_to'));
     }
 
+    public function testDeliverLogsAndSignalsWhenLegacyDeleteRequeueSaveFails()
+    {
+        $queue = $this->queue(16, 'requeue-fail@example.com');
+        $queue->set('hash', 'deadbeef');
+        $this->modx->queues[] = $queue;
+        $this->modx->getConnection()->failClaimUpdate = true;
+        $this->modx->getConnection()->claimUpdateErrorCode = '42S22';
+        $this->modx->getConnection()->claimUpdateErrorMessage = 'Unknown column claimed_at';
+        $this->modx->queueSaveFail = true;
+
+        $result = sxQueueDeliver::send($queue, function () {
+            return 'smtp failed';
+        });
+
+        $this->assertIsString($result);
+        $this->assertStringContainsString('smtp failed', $result);
+        $this->assertStringContainsString('requeue failed', $result);
+        $this->assertCount(0, $this->modx->queues);
+
+        $messages = array_column($this->modx->logs, 1);
+        $this->assertNotEmpty(array_filter($messages, function ($m) {
+            return strpos($m, 'Failed to requeue message after send failure') !== false
+                && strpos($m, 'requeue-fail@example.com') !== false;
+        }));
+    }
+
     public function testDeliverReleaseClaimFallsBackToSqlWhenSaveFails()
     {
         $queue = $this->queue(13, 'fallback@example.com');

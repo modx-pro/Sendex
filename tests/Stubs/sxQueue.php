@@ -18,6 +18,9 @@ class sxQueue extends xPDOSimpleObject
         if (!$this->saveResult) {
             return false;
         }
+        if ($this->xpdo instanceof FakeModX && !empty($this->xpdo->queueSaveFail)) {
+            return false;
+        }
 
         if ($this->xpdo instanceof FakeModX) {
             if (!$this->get('id')) {
