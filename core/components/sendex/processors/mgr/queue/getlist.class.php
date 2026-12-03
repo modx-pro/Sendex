@@ -14,6 +14,17 @@ class sxQueueGetListProcessor extends modObjectGetListProcessor
     public $defaultSortDirection = 'DESC';
     public $permission = 'view_document';
 
+    /**
+     * Match mgr controller ACL: Sendex menu may grant view_sendex without view_document.
+     *
+     * @return bool
+     */
+    public function checkPermissions()
+    {
+        return $this->modx->hasPermission('view_sendex')
+            || $this->modx->hasPermission('view_document');
+    }
+
 
     /**
      * @param xPDOQuery $c

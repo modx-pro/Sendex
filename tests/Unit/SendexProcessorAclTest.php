@@ -91,4 +91,22 @@ class SendexProcessorAclTest extends TestCase
 
         $this->assertStringContainsString("'permissions' => 'view_document'", $source);
     }
+
+    public function testReadProcessorsAllowViewSendexPermission()
+    {
+        $base = dirname(__DIR__, 2) . '/core/components/sendex/processors/mgr/';
+        $files = array(
+            'newsletter/getlist.class.php',
+            'newsletter/get.class.php',
+            'newsletter/subscriber/getlist.class.php',
+            'queue/getlist.class.php',
+        );
+
+        foreach ($files as $file) {
+            $source = file_get_contents($base . $file);
+            $this->assertStringContainsString('public function checkPermissions()', $source, $file);
+            $this->assertStringContainsString("hasPermission('view_sendex')", $source, $file);
+            $this->assertStringContainsString("hasPermission('view_document')", $source, $file);
+        }
+    }
 }
