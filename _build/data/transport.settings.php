@@ -29,7 +29,7 @@ $tmp = [
     ),
     'csrf_protect'       => array(
         'xtype' => 'combo-boolean',
-        'value' => false,
+        'value' => true,
         'key'   => 'sendex_csrf_protect',
         'area'  => 'sendex_main',
     ),

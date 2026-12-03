@@ -14,4 +14,5 @@ $_lang['setting_sendex_confirm_rate_limit'] = 'Лимит confirm-писем (с
 $_lang['setting_sendex_confirm_rate_limit_desc'] = 'Не более одного confirm-письма на адрес за окно. '
     . '0 отключает ограничение.';
 $_lang['setting_sendex_csrf_protect'] = 'Включить CSRF-защиту на фронтенде';
-$_lang['setting_sendex_csrf_protect_desc'] = 'Добавляет CSRF-токен в формы подписки/отписки и проверяет его в snippet/AJAX.';
+$_lang['setting_sendex_csrf_protect_desc'] = 'Добавляет CSRF-токен в формы подписки/отписки и проверяет его в snippet/AJAX. '
+    . 'Включена по умолчанию; кастомные чанки форм должны содержать скрытое поле sendex_csrf.';

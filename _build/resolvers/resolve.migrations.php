@@ -119,6 +119,32 @@ if ($object->xpdo) {
             }
 
             sendexReconnectMigrations($modx);
+
+            if ($options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UPGRADE) {
+                /** @var modSystemSetting $csrfSetting */
+                $csrfSetting = $modx->getObject('modSystemSetting', array('key' => 'sendex_csrf_protect'));
+                if ($csrfSetting) {
+                    $value = $csrfSetting->get('value');
+                    $enabled = in_array(strtolower(trim((string) $value)), array('1', 'true', 'yes', 'on'), true);
+                    if (!$enabled) {
+                        $csrfSetting->set('value', '1');
+                        if ($csrfSetting->save()) {
+                            $modx->cacheManager->refresh(array('system_settings' => array()));
+                            $modx->log(
+                                modX::LOG_LEVEL_WARN,
+                                '[Sendex] Enabled sendex_csrf_protect for security (#129). '
+                                . 'This check runs on every upgrade; if you intentionally disable CSRF protection, '
+                                . 'set it back to 0 after each upgrade and ensure custom forms include sendex_csrf.'
+                            );
+                        } else {
+                            $modx->log(
+                                modX::LOG_LEVEL_ERROR,
+                                '[Sendex] Failed to enable sendex_csrf_protect during upgrade (#129).'
+                            );
+                        }
+                    }
+                }
+            }
             break;
 
         case xPDOTransport::ACTION_UNINSTALL:
