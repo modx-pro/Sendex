@@ -271,10 +271,18 @@ class sxQueueDeliver
             'email_subject' => isset($snapshot['email_subject']) ? (string) $snapshot['email_subject'] : '',
         );
 
+        $encoded = json_encode(
+            $context,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        if ($encoded === false) {
+            $encoded = '[unavailable]';
+        }
+
         $xpdo->log(
             defined('xPDO::LOG_LEVEL_ERROR') ? constant('xPDO::LOG_LEVEL_ERROR') : 3,
             '[Sendex] Failed to requeue message after send failure: ' . $reason
-            . ' | context: ' . json_encode($context)
+            . ' | context: ' . $encoded
         );
     }
 }

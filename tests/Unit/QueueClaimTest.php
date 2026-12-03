@@ -175,6 +175,14 @@ class QueueClaimTest extends TestCase
             return strpos($m, 'Failed to requeue message after send failure') !== false
                 && strpos($m, 'requeue-fail@example.com') !== false;
         }));
+
+        $failedEvents = array_values(array_filter($this->modx->invoked, function ($event) {
+            return is_array($event) && isset($event[0]) && $event[0] === 'sxOnQueueSendFailed';
+        }));
+        $this->assertNotEmpty($failedEvents);
+        $error = isset($failedEvents[0][1]['error']) ? $failedEvents[0][1]['error'] : '';
+        $this->assertStringContainsString('smtp failed', $error);
+        $this->assertStringContainsString('requeue failed', $error);
     }
 
     public function testDeliverReleaseClaimFallsBackToSqlWhenSaveFails()
