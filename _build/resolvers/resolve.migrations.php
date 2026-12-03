@@ -60,11 +60,18 @@ if ($object->xpdo) {
 
             $schemaClassFile = $componentPath . 'model/sendex/sxqueueschema.class.php';
             if (file_exists($schemaClassFile)) {
-                if (!class_exists('sxQueueSchema', false)) {
-                    require_once $schemaClassFile;
-                }
-                if (class_exists('sxQueueSchema', false) && method_exists('sxQueueSchema', 'clearCache')) {
-                    sxQueueSchema::clearCache($modx);
+                try {
+                    if (!class_exists('sxQueueSchema', false)) {
+                        require_once $schemaClassFile;
+                    }
+                    if (class_exists('sxQueueSchema', false) && method_exists('sxQueueSchema', 'clearCache')) {
+                        sxQueueSchema::clearCache($modx);
+                    }
+                } catch (Throwable $e) {
+                    $modx->log(
+                        modX::LOG_LEVEL_WARN,
+                        '[Sendex] Failed to clear queue schema cache: ' . $e->getMessage()
+                    );
                 }
             }
 

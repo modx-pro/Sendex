@@ -117,4 +117,34 @@ class QueueSchemaEnsureTest extends TestCase
         sxQueueSchema::clearCache($this->modx);
         $this->assertArrayNotHasKey('queue_schema_claim_fields', $cacheManager->store);
     }
+
+    public function testClearCacheRestoresSafetyPathForIncompleteSchema()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array(
+            'id',
+            'newsletter_id',
+            'subscriber_id',
+        );
+        $connection->executions = array();
+        sxQueueSchema::resetEnsured();
+
+        sxQueueSchema::clearCache($this->modx);
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+
+        $showColumns = array_filter($connection->executions, static function ($item) {
+            return stripos($item['sql'], 'SHOW COLUMNS') === 0;
+        });
+        $alters = array_filter($connection->executions, static function ($item) {
+            return stripos($item['sql'], 'ALTER TABLE ') === 0;
+        });
+        $this->assertNotEmpty($showColumns);
+        $this->assertNotEmpty($alters);
+        $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('attempts', $connection->queueSchemaColumns);
+        $this->assertContains('expires_at', $connection->queueSchemaColumns);
+    }
 }

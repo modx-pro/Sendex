@@ -46,14 +46,19 @@ class sxQueueSchema
     public static function clearCache($xpdo)
     {
         self::$ensured = false;
-        $cacheManager = self::getCacheManager($xpdo);
-        if (!$cacheManager) {
-            return;
-        }
 
-        $options = self::getCacheOptions();
-        if (method_exists($cacheManager, 'delete')) {
-            $cacheManager->delete(self::$cacheKey, $options);
+        try {
+            $cacheManager = self::getCacheManager($xpdo);
+            if (!$cacheManager) {
+                return;
+            }
+
+            $options = self::getCacheOptions();
+            if (method_exists($cacheManager, 'delete')) {
+                $cacheManager->delete(self::$cacheKey, $options);
+            }
+        } catch (Throwable $e) {
+            self::logCacheError($xpdo, 'clear queue schema cache', $e);
         }
     }
 
@@ -73,14 +78,20 @@ class sxQueueSchema
      */
     private static function getCached($xpdo)
     {
-        $cacheManager = self::getCacheManager($xpdo);
-        if (!$cacheManager || !method_exists($cacheManager, 'get')) {
+        try {
+            $cacheManager = self::getCacheManager($xpdo);
+            if (!$cacheManager || !method_exists($cacheManager, 'get')) {
+                return false;
+            }
+
+            $value = $cacheManager->get(self::$cacheKey, self::getCacheOptions());
+
+            return !empty($value);
+        } catch (Throwable $e) {
+            self::logCacheError($xpdo, 'read queue schema cache', $e);
+
             return false;
         }
-
-        $value = $cacheManager->get(self::$cacheKey, self::getCacheOptions());
-
-        return !empty($value);
     }
 
     /**
@@ -89,12 +100,16 @@ class sxQueueSchema
      */
     private static function setCached($xpdo)
     {
-        $cacheManager = self::getCacheManager($xpdo);
-        if (!$cacheManager || !method_exists($cacheManager, 'set')) {
-            return;
-        }
+        try {
+            $cacheManager = self::getCacheManager($xpdo);
+            if (!$cacheManager || !method_exists($cacheManager, 'set')) {
+                return;
+            }
 
-        $cacheManager->set(self::$cacheKey, true, 0, self::getCacheOptions());
+            $cacheManager->set(self::$cacheKey, true, 0, self::getCacheOptions());
+        } catch (Throwable $e) {
+            self::logCacheError($xpdo, 'write queue schema cache', $e);
+        }
     }
 
     /**
@@ -132,6 +147,25 @@ class sxQueueSchema
         }
 
         return $options;
+    }
+
+    /**
+     * @param object $xpdo
+     * @param string $action
+     * @param Throwable $e
+     * @return void
+     */
+    private static function logCacheError($xpdo, $action, $e)
+    {
+        if (!is_object($xpdo) || !method_exists($xpdo, 'log')) {
+            return;
+        }
+
+        $level = defined('modX::LOG_LEVEL_WARN') ? constant('modX::LOG_LEVEL_WARN') : 2;
+        $xpdo->log(
+            $level,
+            '[Sendex] Failed to ' . $action . ': ' . $e->getMessage()
+        );
     }
 
     /**
