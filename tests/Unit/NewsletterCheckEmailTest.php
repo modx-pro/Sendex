@@ -63,4 +63,23 @@ class NewsletterCheckEmailTest extends TestCase
         $this->assertGreaterThanOrEqual($before + 600, $this->modx->registryEntries[$hash]['_expires']);
         $this->assertLessThanOrEqual(time() + 600, $this->modx->registryEntries[$hash]['_expires']);
     }
+
+    public function testReturnsFalseAndLogsWhenRegistryStoreFails()
+    {
+        $this->modx->services['registry'] = new class {
+            public function getRegister($name, $class)
+            {
+                return null;
+            }
+        };
+
+        $result = $this->newsletter->checkEmail('new@example.com', 9, 600);
+
+        $this->assertFalse($result);
+        $this->assertSame(array(), $this->modx->registryEntries);
+        $messages = array_column($this->modx->logs, 1);
+        $this->assertNotEmpty(array_filter($messages, function ($m) {
+            return strpos($m, 'Failed to store confirm hash in registry') !== false;
+        }));
+    }
 }
