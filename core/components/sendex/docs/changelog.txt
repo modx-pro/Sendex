@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- [#126] Mailer sanitizes `email_subject` in activation, queue, and direct build/send paths to strip CR/LF/control chars before SMTP headers.
+
 ## [2.0.1-pl] - 2026-07-30
 
 ### Fixed
