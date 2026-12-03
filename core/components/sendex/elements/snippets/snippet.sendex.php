@@ -91,8 +91,10 @@ if ($handlesRequest) {
                         $params['sx_subscribed'] = 1;
                     }
                 } elseif (!empty($_REQUEST['email'])) {
-                    $email = htmlentities(strip_tags(urldecode($_REQUEST['email'])));
-                    if ($requireConfirm && sxSubscribeRegistry::isConfirmRateLimited($modx, $email, $confirmRateLimit)) {
+                    $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
+                    $isConfirmRateLimited = $requireConfirm
+                        && sxSubscribeRegistry::isConfirmRateLimited($modx, $email, $confirmRateLimit);
+                    if ($isConfirmRateLimited) {
                         $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
                         $placeholders['error'] = 1;
                         break;

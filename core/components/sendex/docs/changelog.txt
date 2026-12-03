@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- [#127] Snippet no longer corrupts guest email input before subscribe/confirm flow: uses raw trimmed `email` from request, removing `urldecode/htmlentities/strip_tags`.
 - [#126] Mailer sanitizes `email_subject` in activation, queue, and direct build/send paths to strip CR/LF/control chars before SMTP headers.
 
 ## [2.0.1-pl] - 2026-07-30

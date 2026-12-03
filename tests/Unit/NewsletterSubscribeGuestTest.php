@@ -63,6 +63,15 @@ class NewsletterSubscribeGuestTest extends TestCase
         $this->assertSame('invalid', $result['status']);
     }
 
+    public function testPlusEmailIsAcceptedWithoutCorruption()
+    {
+        $result = $this->newsletter->subscribeGuest('user+tag@example.com', 0, 1800, false);
+
+        $this->assertSame('subscribed', $result['status']);
+        $this->assertCount(1, $this->modx->subscribers);
+        $this->assertSame('user+tag@example.com', $this->modx->subscribers[0]->get('email'));
+    }
+
     public function testPluginCancelReturnsErrorStatus()
     {
         $this->modx->invokeResponses['sxOnBeforeSubscribe'] = array('blocked');
