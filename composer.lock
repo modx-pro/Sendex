@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "39e66805676acf807e1d542a63af53a0",
+    "content-hash": "81b00b4909b128d304c75c666a521a4d",
     "packages": [],
     "packages-dev": [
         {
@@ -1739,10 +1739,10 @@
         },
         {
             "name": "squizlabs/php_codesniffer",
-            "version": "3.13.4",
+            "version": "3.13.6",
             "dist": {
                 "type": "zip",
-                "url": "https://github.com/PHPCSStandards/PHP_CodeSniffer/archive/refs/tags/3.13.4.zip"
+                "url": "https://github.com/PHPCSStandards/PHP_CodeSniffer/archive/refs/tags/3.13.6.zip"
             },
             "bin": [
                 "bin/phpcs",
