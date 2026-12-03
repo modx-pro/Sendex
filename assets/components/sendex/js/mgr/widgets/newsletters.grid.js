@@ -80,10 +80,11 @@ Ext.extend(Sendex.grid.Newsletters,MODx.grid.Grid,Ext.apply({
 
     ,_renderTemplate: function(val,cell,row) {
         if (!val) {return '';}
-        else if (row.data['templatename']) {
-            val = '<sup>(' + val + ')</sup> ' + row.data['templatename'];
-        }
-        return val;
+        var id = Ext.util.Format.htmlEncode(String(val));
+        var name = row.data['templatename']
+            ? Ext.util.Format.htmlEncode(String(row.data['templatename']))
+            : '';
+        return name ? '<sup>(' + id + ')</sup> ' + name : id;
     }
 
     ,createNewsletter: function(btn,e) {

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- [#146] Newsletters mgr grid template renderer escapes template id and name before HTML output, preventing stored XSS in manager UI.
 - [#132] Subscriber unsubscribe and guest confirm tokens are generated with CSPRNG (`random_bytes(32)`); subscriber `code` column expanded to `CHAR(64)` with backward compatibility for existing 40-char tokens.
 - [#129] Frontend CSRF protection for subscribe/unsubscribe is enabled by default (`sendex_csrf_protect=1`). On every package upgrade, existing `sendex_csrf_protect=0` is flipped to `1` for security; if you intentionally disable CSRF, set it back to `0` after each upgrade. Standard chunks/JS already send the `sendex_csrf` token; custom form chunks must add the hidden `sendex_csrf` field or explicitly disable protection via `&csrfProtect=0` / `sendex_csrf_protect`.
 - Updated dev/runtime dependencies to resolve Dependabot advisories: `squizlabs/php_codesniffer` 3.13.4 → 3.13.6, `symfony/config` v5.4.46 → v5.4.56, `symfony/filesystem` v5.4.45 → v5.4.56.

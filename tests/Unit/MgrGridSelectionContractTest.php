@@ -100,4 +100,16 @@ class MgrGridSelectionContractTest extends TestCase
         $this->assertStringContainsString('Sendex.utils.escapeHtmlAttr = function(value)', $utils);
         $this->assertStringContainsString(".replace(/\"/g, '&quot;')", $utils);
     }
+
+    public function testNewsletterGridTemplateRendererEscapesHtml()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/widgets/newsletters.grid.js'
+        );
+
+        $this->assertStringContainsString('Ext.util.Format.htmlEncode(String(val))', $source);
+        $this->assertStringContainsString("Ext.util.Format.htmlEncode(String(row.data['templatename']))", $source);
+        $this->assertStringNotContainsString("val = '<sup>(' + val + ')</sup> ' + row.data['templatename'];", $source);
+        $this->assertStringContainsString("return name ? '<sup>(' + id + ')</sup> ' + name : id;", $source);
+    }
 }
