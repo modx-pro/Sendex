@@ -133,8 +133,8 @@ if ($object->xpdo) {
                             $modx->log(
                                 modX::LOG_LEVEL_WARN,
                                 '[Sendex] Enabled sendex_csrf_protect for security (#129). '
-                                . 'If you intentionally disabled CSRF protection, set it back to 0 '
-                                . 'and ensure custom forms include sendex_csrf.'
+                                . 'This check runs on every upgrade; if you intentionally disable CSRF protection, '
+                                . 'set it back to 0 after each upgrade and ensure custom forms include sendex_csrf.'
                             );
                         } else {
                             $modx->log(

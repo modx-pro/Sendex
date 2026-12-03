@@ -40,7 +40,7 @@ class SubscribeCsrfTest extends TestCase
         $this->assertFalse(sxSubscribeCsrf::isValid('wrong'));
     }
 
-    public function testRejectsPostWithoutValidToken()
+    public function testIsValidRejectsEmptyMissingAndNullTokens()
     {
         sxSubscribeCsrf::token();
 

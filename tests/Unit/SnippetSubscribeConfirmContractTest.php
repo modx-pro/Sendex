@@ -37,6 +37,29 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString("sendex_subscribe_err_csrf", $source);
     }
 
+    public function testSnippetRejectsPostSubscribeOrUnsubscribeWithoutValidToken()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+
+        $this->assertStringContainsString('$mustValidateCsrf = $csrfRequired', $source);
+        $this->assertStringContainsString("array('subscribe', 'unsubscribe')", $source);
+        $this->assertStringContainsString("!sxSubscribeCsrf::isValid(\$modx->getOption('sendex_csrf', \$_REQUEST, ''))", $source);
+        $this->assertStringContainsString("\$placeholders['message'] = \$modx->lexicon('sendex_subscribe_err_csrf');", $source);
+        $this->assertStringContainsString("\$placeholders['error'] = 1;", $source);
+    }
+
+    public function testSnippetExemptsCodeUnsubscribeFromCsrf()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+
+        $this->assertStringContainsString("\$isCodeUnsubscribe = \$action === 'unsubscribe' && !empty(\$_REQUEST['code']);", $source);
+        $this->assertStringContainsString("&& !\$isCodeUnsubscribe;", $source);
+    }
+
     public function testGuestEmailExtractionFormulaDoesNotCorruptPlusOrEncodedInput()
     {
         $modx = new FakeModX();
