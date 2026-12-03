@@ -58,6 +58,16 @@ if ($object->xpdo) {
             $vendorAutoload = $componentPath . 'vendor/autoload.php';
             $phinxConfig = $componentPath . 'phinx.php';
 
+            $schemaClassFile = $componentPath . 'model/sendex/sxqueueschema.class.php';
+            if (file_exists($schemaClassFile)) {
+                if (!class_exists('sxQueueSchema', false)) {
+                    require_once $schemaClassFile;
+                }
+                if (class_exists('sxQueueSchema', false) && method_exists('sxQueueSchema', 'clearCache')) {
+                    sxQueueSchema::clearCache($modx);
+                }
+            }
+
             if (!file_exists($vendorAutoload)) {
                 $modx->log(
                     modX::LOG_LEVEL_ERROR,

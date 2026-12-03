@@ -59,4 +59,62 @@ class QueueSchemaEnsureTest extends TestCase
         $this->assertStringContainsString('sxQueueSchema::ensureClaimFields', $source);
         $this->assertStringContainsString('sxqueueschema.class.php', $source);
     }
+
+    public function testEnsureUsesCacheToSkipShowColumnsAfterReset()
+    {
+        $cacheManager = new FakeCacheManager();
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array_merge($connection->queueSchemaColumns, array(
+            'claimed_at',
+            'attempts',
+            'expires_at',
+        ));
+
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertNotEmpty($cacheManager->sets);
+
+        sxQueueSchema::resetEnsured();
+        $before = count($connection->executions);
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertSame($before, count($connection->executions));
+    }
+
+    public function testEnsureSkipsDbProbeWhenCacheHit()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertSame(array(), $connection->executions);
+    }
+
+    public function testEnsureFallsBackWhenCacheManagerUnavailable()
+    {
+        $this->modx->cacheManager = null;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array_merge($connection->queueSchemaColumns, array(
+            'claimed_at',
+            'attempts',
+            'expires_at',
+        ));
+
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertNotEmpty($connection->executions);
+    }
+
+    public function testClearCacheResetsStaticAndDeletesCacheEntry()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $this->modx->cacheManager = $cacheManager;
+        sxQueueSchema::resetEnsured();
+        // prime static
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+
+        sxQueueSchema::clearCache($this->modx);
+        $this->assertArrayNotHasKey('queue_schema_claim_fields', $cacheManager->store);
+    }
 }
