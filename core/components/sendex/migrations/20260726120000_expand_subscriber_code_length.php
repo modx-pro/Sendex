@@ -22,15 +22,7 @@ class ExpandSubscriberCodeLength extends AbstractMigration
 
     public function down()
     {
-        if (!$this->hasTable('sendex_subscribers')) {
-            return;
-        }
-
-        $table = $this->quotedTableName('sendex_subscribers');
-        $this->execute(
-            'ALTER TABLE ' . $table
-            . ' MODIFY code CHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT \'\''
-        );
+        // Irreversible: narrowing to CHAR(40) would truncate CSPRNG codes issued after upgrade.
     }
 
     /**

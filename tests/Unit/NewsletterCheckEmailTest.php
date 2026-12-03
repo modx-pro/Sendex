@@ -52,6 +52,10 @@ class NewsletterCheckEmailTest extends TestCase
         $before = time();
         $hash = $this->newsletter->checkEmail('new@example.com', 9, 600);
         $this->assertIsString($hash);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $hash);
+        $anotherHash = $this->newsletter->checkEmail('new@example.com', 9, 600);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $anotherHash);
+        $this->assertNotSame($hash, $anotherHash);
         $this->assertSame(10, $this->modx->registryEntries[$hash]['newsletter_id']);
         $this->assertSame(9, $this->modx->registryEntries[$hash]['user_id']);
         $this->assertSame(600, $this->modx->lastRegisterTtl);
