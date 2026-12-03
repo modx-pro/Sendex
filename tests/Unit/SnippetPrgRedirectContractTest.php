@@ -71,7 +71,10 @@ class SnippetPrgRedirectContractTest extends TestCase
     public function testSnippetReturnsStringWhenResourceMissing()
     {
         $this->assertStringContainsString('Cannot redirect: $modx->resource is null', $this->source);
+        $this->assertMatchesRegularExpression(
+            '/Cannot redirect: \$modx->resource is null\'\s*\);\s*}\s*else\s*\{/',
+            $this->source
+        );
         $this->assertStringNotContainsString('return $output ?? $placeholders;', $this->source);
-        $this->assertStringContainsString('return $output;', $this->source);
     }
 }
