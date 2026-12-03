@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated dev/runtime dependencies to resolve Dependabot advisories: `squizlabs/php_codesniffer` 3.13.4 → 3.13.6, `symfony/config` v5.4.46 → v5.4.56, `symfony/filesystem` v5.4.45 → v5.4.56.
 
 ### Fixed
+- [#131] Package resolver no longer masks Phinx migration failures: install/upgrade now logs explicit failure and returns resolver failure instead of reporting success with an incomplete schema.
 - [#130] Newsletter mgr grid search escapes LIKE wildcards (`%`, `_`) via `SendexLikeQuery::prepare()`, matching other getlist processors.
 - [#128] Non-AJAX subscribe/unsubscribe/confirm POST now uses PRG redirect with flash params (`sx_message`, `sx_class`, `sx_error`, `sx_subscribed`, `sx_confirmed`, `sx_unsubscribed`); browser refresh no longer re-submits the action.
 - [#127] Snippet no longer corrupts guest email input before subscribe/confirm flow: uses raw trimmed `email` from request, removing `urldecode/htmlentities/strip_tags`.

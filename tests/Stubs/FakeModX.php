@@ -69,13 +69,32 @@ class FakeModX extends modX
     /** @var array<int,array{0:mixed,1:string}> */
     public $logs = array();
 
+    /** @var array<string,object> */
+    public $systemSettings = array();
+
     /** @var FakePdoConnection|null */
     public $fakeConnection;
+
+    /** @var mixed */
+    public $pdo = null;
+
+    /** @var object|null */
+    public $connection = null;
 
     public function __construct()
     {
         $this->services['registry'] = new FakeRegistry($this);
         $this->services['parser'] = new modParser();
+    }
+
+    /**
+     * @return bool
+     */
+    public function connect()
+    {
+        $this->pdo = new FakePdoConnection($this);
+        $this->connection = (object) array('pdo' => $this->pdo);
+        return true;
     }
 
     /**
@@ -201,6 +220,10 @@ class FakeModX extends modX
             $this->getObjectCalls[$class] = 0;
         }
         $this->getObjectCalls[$class]++;
+        if ($class === 'modSystemSetting') {
+            $key = is_array($criteria) && isset($criteria['key']) ? (string) $criteria['key'] : '';
+            return $key !== '' && isset($this->systemSettings[$key]) ? $this->systemSettings[$key] : null;
+        }
         if ($class === 'modUserProfile') {
             if (is_array($criteria) && isset($criteria['email'])) {
                 $want = strtolower((string) $criteria['email']);
