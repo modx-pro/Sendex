@@ -67,4 +67,11 @@ class SnippetPrgRedirectContractTest extends TestCase
         $this->assertStringContainsString($notAjax, $this->source);
         $this->assertStringContainsString('sxSubscribeAjaxResponse::send', $this->source);
     }
+
+    public function testSnippetReturnsStringWhenResourceMissing()
+    {
+        $this->assertStringContainsString('Cannot redirect: $modx->resource is null', $this->source);
+        $this->assertStringNotContainsString('return $output ?? $placeholders;', $this->source);
+        $this->assertStringContainsString('return $output;', $this->source);
+    }
 }
