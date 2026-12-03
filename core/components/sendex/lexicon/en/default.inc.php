@@ -117,6 +117,7 @@ $_lang['sendex_subscribe_err_already'] = 'This email is already subscribed to ne
 $_lang['sendex_subscribe_err_email_wrong'] = 'Wrong email.';
 $_lang['sendex_subscribe_err_email_ns'] = 'You need to specify email.';
 $_lang['sendex_subscribe_err_email_send'] = 'Could not send email.';
+$_lang['sendex_subscribe_err_confirm'] = 'Could not process subscription confirmation. Please try again later.';
 $_lang['sendex_subscribe_err_csrf'] = 'Request verification failed. Refresh the page and try again.';
 $_lang['sendex_subscribe_err_rate_limited'] = 'Too many confirmation requests for this email. Try later.';
 $_lang['sendex_request_failed'] = 'Request failed';

@@ -94,17 +94,15 @@ class sxNewsletterSubscription
         }
 
         $hash = bin2hex(random_bytes(32));
-
-        sxSubscribeRegistry::store(
-            $xpdo,
-            $hash,
-            array(
-                'user_id'       => $userId,
-                'newsletter_id' => $this->newsletter->id,
-                'email'         => $email,
-            ),
-            $linkTTL
-        );
+        $stored = sxSubscribeRegistry::store($xpdo, $hash, array(
+            'user_id'       => $userId,
+            'newsletter_id' => $this->newsletter->id,
+            'email'         => $email,
+        ), $linkTTL);
+        if (!$stored) {
+            $xpdo->log(modX::LOG_LEVEL_ERROR, '[Sendex] Failed to store confirm hash in registry for newsletter ' . (int) $this->newsletter->id);
+            return false;
+        }
 
         return $hash;
     }
