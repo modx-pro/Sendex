@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2-pl] - 2026-12-03
+
 ### Security
 - [#146] Newsletters mgr grid template renderer escapes template id and name before HTML output, preventing stored XSS in manager UI.
 - [#132] Subscriber unsubscribe and guest confirm tokens are generated with CSPRNG (`random_bytes(32)`); subscriber `code` column expanded to `CHAR(64)` with backward compatibility for existing 40-char tokens.
