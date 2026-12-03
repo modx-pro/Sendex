@@ -23,22 +23,30 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString("trim((string) \$modx->getOption('email', \$_REQUEST, ''))", $source);
     }
 
-    public function testGuestEmailExtractionDoesNotCorruptPlusOrEncodedInput()
+    public function testGuestEmailExtractionFormulaDoesNotCorruptPlusOrEncodedInput()
     {
         $modx = new FakeModX();
+        $previousEmail = array_key_exists('email', $_REQUEST) ? $_REQUEST['email'] : null;
+        $hadEmail = array_key_exists('email', $_REQUEST);
 
-        $_REQUEST['email'] = 'user+tag@example.com';
-        $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
-        $this->assertSame('user+tag@example.com', $email);
+        try {
+            $_REQUEST['email'] = 'user+tag@example.com';
+            $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
+            $this->assertSame('user+tag@example.com', $email);
 
-        $_REQUEST['email'] = 'user%2Btag%40example.com';
-        $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
-        $this->assertSame('user%2Btag%40example.com', $email);
+            $_REQUEST['email'] = 'user%2Btag%40example.com';
+            $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
+            $this->assertSame('user%2Btag%40example.com', $email);
 
-        $_REQUEST['email'] = '  user+tag@example.com  ';
-        $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
-        $this->assertSame('user+tag@example.com', $email);
-
-        unset($_REQUEST['email']);
+            $_REQUEST['email'] = '  user+tag@example.com  ';
+            $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
+            $this->assertSame('user+tag@example.com', $email);
+        } finally {
+            if ($hadEmail) {
+                $_REQUEST['email'] = $previousEmail;
+            } else {
+                unset($_REQUEST['email']);
+            }
+        }
     }
 }
