@@ -24,6 +24,13 @@ class SubscribeCsrfTest extends TestCase
         $this->assertFalse(sxSubscribeCsrf::isRequired($this->modx, array()));
     }
 
+    public function testIsRequiredDefaultsToTrueWhenSettingMissing()
+    {
+        unset($this->modx->options['sendex_csrf_protect']);
+
+        $this->assertTrue(sxSubscribeCsrf::isRequired($this->modx, array()));
+    }
+
     public function testTokenAndValidation()
     {
         $token = sxSubscribeCsrf::token();
@@ -31,5 +38,14 @@ class SubscribeCsrfTest extends TestCase
         $this->assertNotSame('', $token);
         $this->assertTrue(sxSubscribeCsrf::isValid($token));
         $this->assertFalse(sxSubscribeCsrf::isValid('wrong'));
+    }
+
+    public function testRejectsPostWithoutValidToken()
+    {
+        sxSubscribeCsrf::token();
+
+        $this->assertFalse(sxSubscribeCsrf::isValid(''));
+        $this->assertFalse(sxSubscribeCsrf::isValid('missing'));
+        $this->assertFalse(sxSubscribeCsrf::isValid(null));
     }
 }

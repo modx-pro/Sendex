@@ -18,7 +18,7 @@ class sxSubscribeCsrf
             return self::parseBool($scriptProperties['csrfProtect']);
         }
 
-        return self::parseBool($modx->getOption('sendex_csrf_protect', null, false));
+        return self::parseBool($modx->getOption('sendex_csrf_protect', null, true));
     }
 
     /**

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- [#129] Frontend CSRF protection for subscribe/unsubscribe is enabled by default (`sendex_csrf_protect=1`). Standard chunks/JS already send the `sendex_csrf` token; custom form chunks must add the hidden `sendex_csrf` field or explicitly disable protection via `&csrfProtect=0` / `sendex_csrf_protect`.
+
 ### Fixed
 - [#128] Non-AJAX subscribe/unsubscribe/confirm POST now uses PRG redirect with flash params (`sx_message`, `sx_class`, `sx_error`, `sx_subscribed`, `sx_confirmed`, `sx_unsubscribed`); browser refresh no longer re-submits the action.
 - [#127] Snippet no longer corrupts guest email input before subscribe/confirm flow: uses raw trimmed `email` from request, removing `urldecode/htmlentities/strip_tags`.
