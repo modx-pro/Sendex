@@ -64,12 +64,22 @@ $handlesRequest = !empty($_REQUEST['sx_action'])
 // Only $_GET is read: after a redirect the parameters flow via the URL
 // query string, so POST/COOKIE data must not pollute the restored message.
 if (!$isAjax && !$handlesRequest) {
-    $placeholders['message'] = $modx->getOption('sx_message', $_GET, '');
-    $placeholders['class'] = $modx->getOption('sx_class', $_GET, $placeholders['class']);
-    $placeholders['error'] = (int) $modx->getOption('sx_error', $_GET, 0);
-    $placeholders['sx_subscribed'] = $modx->getOption('sx_subscribed', $_GET, 0);
-    $placeholders['sx_confirmed'] = $modx->getOption('sx_confirmed', $_GET, 0);
-    $placeholders['sx_unsubscribed'] = $modx->getOption('sx_unsubscribed', $_GET, 0);
+    $flashMessage = (string) $modx->getOption('sx_message', $_GET, '');
+    if (strlen($flashMessage) > 500) {
+        $flashMessage = substr($flashMessage, 0, 500);
+    }
+    $placeholders['message'] = htmlspecialchars($flashMessage, ENT_QUOTES, 'UTF-8');
+    $flashClass = (string) $modx->getOption('sx_class', $_GET, '');
+    $allowedClasses = array(
+        '',
+        'sendex-error',
+        (string) $modx->getOption('msgClass', $scriptProperties, 'active'),
+    );
+    $placeholders['class'] = in_array($flashClass, $allowedClasses, true) ? $flashClass : '';
+    $placeholders['error'] = !empty($_GET['sx_error']) ? 1 : 0;
+    $placeholders['sx_subscribed'] = !empty($_GET['sx_subscribed']) ? 1 : 0;
+    $placeholders['sx_confirmed'] = !empty($_GET['sx_confirmed']) ? 1 : 0;
+    $placeholders['sx_unsubscribed'] = !empty($_GET['sx_unsubscribed']) ? 1 : 0;
 }
 $isAuthenticated = $modx->user->isAuthenticated($modx->context->key);
 if ($isAuthenticated) {
@@ -80,6 +90,14 @@ if ($handlesRequest) {
     $params = $_GET;
     unset($params[$modx->getOption('request_param_alias')]);
     unset($params[$modx->getOption('request_param_id')]);
+    unset(
+        $params['sx_message'],
+        $params['sx_class'],
+        $params['sx_error'],
+        $params['sx_subscribed'],
+        $params['sx_confirmed'],
+        $params['sx_unsubscribed']
+    );
     $eventSource = $isAjax ? 'ajax' : 'snippet';
     $action = (string) $modx->getOption('sx_action', $_REQUEST, '');
     $method = strtoupper((string) $modx->getOption('REQUEST_METHOD', $_SERVER, 'GET'));
@@ -234,9 +252,9 @@ if ($handlesRequest) {
         $params['sx_message']  = $placeholders['message'];
         $params['sx_class']    = $placeholders['class'];
         $params['sx_error']    = $placeholders['error'];
-        $params['sx_subscribed']  = $modx->getOption('sx_subscribed', $params, 0);
-        $params['sx_confirmed']   = $modx->getOption('sx_confirmed', $params, 0);
-        $params['sx_unsubscribed'] = $modx->getOption('sx_unsubscribed', $params, 0);
+        $params['sx_subscribed'] = !empty($params['sx_subscribed']) ? 1 : 0;
+        $params['sx_confirmed'] = !empty($params['sx_confirmed']) ? 1 : 0;
+        $params['sx_unsubscribed'] = !empty($params['sx_unsubscribed']) ? 1 : 0;
         unset($params['email'], $params['hash'], $params['code']);
 
         $url = $modx->makeUrl(

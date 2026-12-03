@@ -52,10 +52,12 @@ class SnippetPrgRedirectContractTest extends TestCase
     {
         $this->assertStringContainsString("sx_message', \$_GET", $this->source);
         $this->assertStringContainsString("sx_class', \$_GET", $this->source);
-        $this->assertStringContainsString("sx_error', \$_GET", $this->source);
-        $this->assertStringContainsString("sx_subscribed', \$_GET", $this->source);
-        $this->assertStringContainsString("sx_confirmed', \$_GET", $this->source);
-        $this->assertStringContainsString("sx_unsubscribed', \$_GET", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_error']", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_subscribed']", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_confirmed']", $this->source);
+        $this->assertStringContainsString("\$_GET['sx_unsubscribed']", $this->source);
+        $this->assertStringContainsString('htmlspecialchars(', $this->source);
+        $this->assertStringContainsString('$allowedClasses', $this->source);
     }
 
     public function testSnippetKeepsAjaxResponseForAjaxRequests()
