@@ -53,9 +53,24 @@ $placeholders['class'] = '';
 $placeholders['error'] = 0;
 $placeholders['widget_key'] = $widgetKey;
 $placeholders['csrf_token'] = $csrfRequired ? sxSubscribeCsrf::token() : '';
+
 $newsletterId = (int) $id;
 $handlesRequest = !empty($_REQUEST['sx_action'])
     && sxSubscribeAjaxResponse::matchesRequest($newsletterId, $widgetKey, $_REQUEST);
+
+// Restore a previously flashed result from a PRG redirect (non-AJAX GET)
+// so the success/error message survives a browser refresh without
+// re-submitting the POST action.
+// Only $_GET is read: after a redirect the parameters flow via the URL
+// query string, so POST/COOKIE data must not pollute the restored message.
+if (!$isAjax && !$handlesRequest) {
+    $placeholders['message'] = $modx->getOption('sx_message', $_GET, '');
+    $placeholders['class'] = $modx->getOption('sx_class', $_GET, $placeholders['class']);
+    $placeholders['error'] = (int) $modx->getOption('sx_error', $_GET, 0);
+    $placeholders['sx_subscribed'] = $modx->getOption('sx_subscribed', $_GET, 0);
+    $placeholders['sx_confirmed'] = $modx->getOption('sx_confirmed', $_GET, 0);
+    $placeholders['sx_unsubscribed'] = $modx->getOption('sx_unsubscribed', $_GET, 0);
+}
 $isAuthenticated = $modx->user->isAuthenticated($modx->context->key);
 if ($isAuthenticated) {
     $placeholders = sxUserProfile::authenticatedPlaceholders($modx, $modx->user, $placeholders);
@@ -207,13 +222,37 @@ if ($handlesRequest) {
     }
 
     unset($params['sx_action']);
-    if (!$isAjax && empty($placeholders['message'])) {
-        $modx->sendRedirect($modx->makeUrl(
+    if (!$isAjax && $handlesRequest) {
+        if (empty($modx->resource)) {
+            $modx->log(
+                MODX_LOG_LEVEL_ERROR,
+                '[Sendex] Cannot redirect: $modx->resource is null'
+            );
+            return $output ?? $placeholders;
+        }
+
+        $params['sx_message']  = $placeholders['message'];
+        $params['sx_class']    = $placeholders['class'];
+        $params['sx_error']    = $placeholders['error'];
+        $params['sx_subscribed']  = $modx->getOption('sx_subscribed', $params, 0);
+        $params['sx_confirmed']   = $modx->getOption('sx_confirmed', $params, 0);
+        $params['sx_unsubscribed'] = $modx->getOption('sx_unsubscribed', $params, 0);
+        unset($params['email'], $params['hash'], $params['code']);
+
+        $url = $modx->makeUrl(
             $modx->resource->id,
             $modx->context->key,
             $params,
             'full'
-        ));
+        );
+        if ($url !== '' && $url !== false) {
+            $modx->sendRedirect($url);
+        } else {
+            $modx->log(
+                MODX_LOG_LEVEL_ERROR,
+                '[Sendex] makeUrl() returned an empty URL; falling back to render'
+            );
+        }
     }
 }
 
