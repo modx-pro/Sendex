@@ -59,4 +59,146 @@ class QueueSchemaEnsureTest extends TestCase
         $this->assertStringContainsString('sxQueueSchema::ensureClaimFields', $source);
         $this->assertStringContainsString('sxqueueschema.class.php', $source);
     }
+
+    public function testEnsureUsesCacheToSkipShowColumnsAfterReset()
+    {
+        $cacheManager = new FakeCacheManager();
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array_merge($connection->queueSchemaColumns, array(
+            'claimed_at',
+            'attempts',
+            'expires_at',
+        ));
+
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertNotEmpty($cacheManager->sets);
+
+        sxQueueSchema::resetEnsured();
+        $before = count($connection->executions);
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertSame($before, count($connection->executions));
+    }
+
+    public function testEnsureSkipsDbProbeWhenCacheHit()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertSame(array(), $connection->executions);
+    }
+
+    public function testEnsureFallsBackWhenCacheManagerUnavailable()
+    {
+        $this->modx->cacheManager = null;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array_merge($connection->queueSchemaColumns, array(
+            'claimed_at',
+            'attempts',
+            'expires_at',
+        ));
+
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+        $this->assertNotEmpty($connection->executions);
+    }
+
+    public function testClearCacheResetsStaticAndDeletesCacheEntry()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $this->modx->cacheManager = $cacheManager;
+        sxQueueSchema::resetEnsured();
+        // prime static
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+
+        sxQueueSchema::clearCache($this->modx);
+        $this->assertArrayNotHasKey('queue_schema_claim_fields', $cacheManager->store);
+    }
+
+    public function testClearCacheRestoresSafetyPathForIncompleteSchema()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array(
+            'id',
+            'newsletter_id',
+            'subscriber_id',
+        );
+        $connection->executions = array();
+        sxQueueSchema::resetEnsured();
+
+        sxQueueSchema::clearCache($this->modx);
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+
+        $showColumns = array_filter($connection->executions, static function ($item) {
+            return stripos($item['sql'], 'SHOW COLUMNS') === 0;
+        });
+        $alters = array_filter($connection->executions, static function ($item) {
+            return stripos($item['sql'], 'ALTER TABLE ') === 0;
+        });
+        $this->assertNotEmpty($showColumns);
+        $this->assertNotEmpty($alters);
+        $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('attempts', $connection->queueSchemaColumns);
+        $this->assertContains('expires_at', $connection->queueSchemaColumns);
+    }
+
+    public function testClearCacheFallsBackWhenDeleteReturnsFalse()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $cacheManager->deleteResult = false;
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array(
+            'id',
+            'newsletter_id',
+            'subscriber_id',
+        );
+        $connection->executions = array();
+        sxQueueSchema::resetEnsured();
+
+        sxQueueSchema::clearCache($this->modx);
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+
+        $showColumns = array_filter($connection->executions, static function ($item) {
+            return stripos($item['sql'], 'SHOW COLUMNS') === 0;
+        });
+        $this->assertNotEmpty($showColumns);
+        $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('attempts', $connection->queueSchemaColumns);
+        $this->assertContains('expires_at', $connection->queueSchemaColumns);
+    }
+
+    public function testClearCacheFallsBackWhenDeleteThrows()
+    {
+        $cacheManager = new FakeCacheManager();
+        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $cacheManager->throwOnDelete = true;
+        $this->modx->cacheManager = $cacheManager;
+        $connection = $this->modx->getConnection();
+        $connection->queueSchemaColumns = array(
+            'id',
+            'newsletter_id',
+            'subscriber_id',
+        );
+        $connection->executions = array();
+        sxQueueSchema::resetEnsured();
+
+        sxQueueSchema::clearCache($this->modx);
+        $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
+
+        $showColumns = array_filter($connection->executions, static function ($item) {
+            return stripos($item['sql'], 'SHOW COLUMNS') === 0;
+        });
+        $this->assertNotEmpty($showColumns);
+        $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('attempts', $connection->queueSchemaColumns);
+        $this->assertContains('expires_at', $connection->queueSchemaColumns);
+    }
 }

@@ -81,6 +81,9 @@ class FakeModX extends modX
     /** @var object|null */
     public $connection = null;
 
+    /** @var FakeCacheManager|null */
+    public $cacheManager = null;
+
     public function __construct()
     {
         $this->services['registry'] = new FakeRegistry($this);
@@ -95,6 +98,14 @@ class FakeModX extends modX
         $this->pdo = new FakePdoConnection($this);
         $this->connection = (object) array('pdo' => $this->pdo);
         return true;
+    }
+
+    /**
+     * @return FakeCacheManager|null
+     */
+    public function getCacheManager()
+    {
+        return $this->cacheManager;
     }
 
     /**

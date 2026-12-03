@@ -18,6 +18,16 @@ class sxQueueSchema
     private static $queueClass = 'sxQueue';
 
     /**
+     * @var string
+     */
+    private static $cacheKey = 'queue_schema_claim_fields';
+
+    /**
+     * @var string
+     */
+    private static $cacheNamespace = 'sendex';
+
+    /**
      * Reset once-per-process guard (unit tests only).
      *
      * @return void
@@ -28,12 +38,196 @@ class sxQueueSchema
     }
 
     /**
+     * Clear cached ensure flag (install/upgrade or explicit invalidation).
+     *
+     * @param object $xpdo
+     * @return void
+     */
+    public static function clearCache($xpdo)
+    {
+        self::$ensured = false;
+
+        try {
+            $cacheManager = self::getCacheManager($xpdo);
+            if (!$cacheManager) {
+                return;
+            }
+
+            $options = self::getCacheOptions();
+            $deleted = true;
+            if (method_exists($cacheManager, 'delete')) {
+                $deleted = $cacheManager->delete(self::$cacheKey, $options) !== false;
+            }
+
+            if (!$deleted) {
+                self::logCacheErrorMessage(
+                    $xpdo,
+                    'clear queue schema cache',
+                    'cache delete returned false'
+                );
+                self::setCacheSentinel($cacheManager, $options);
+            }
+        } catch (Throwable $e) {
+            self::logCacheError($xpdo, 'clear queue schema cache', $e);
+            try {
+                $cacheManager = self::getCacheManager($xpdo);
+                if ($cacheManager) {
+                    self::setCacheSentinel($cacheManager, self::getCacheOptions());
+                }
+            } catch (Throwable $ignored) {
+                // Safety path: next ensure call will re-probe when cache read fails.
+            }
+        }
+    }
+
+    /**
+     * @param object $xpdo
+     * @return void
+     */
+    private static function markEnsured($xpdo)
+    {
+        self::$ensured = true;
+        self::setCached($xpdo);
+    }
+
+    /**
+     * @param object $xpdo
+     * @return bool
+     */
+    private static function getCached($xpdo)
+    {
+        try {
+            $cacheManager = self::getCacheManager($xpdo);
+            if (!$cacheManager || !method_exists($cacheManager, 'get')) {
+                return false;
+            }
+
+            $value = $cacheManager->get(self::$cacheKey, self::getCacheOptions());
+
+            return !empty($value);
+        } catch (Throwable $e) {
+            self::logCacheError($xpdo, 'read queue schema cache', $e);
+
+            return false;
+        }
+    }
+
+    /**
+     * @param object $xpdo
+     * @return void
+     */
+    private static function setCached($xpdo)
+    {
+        try {
+            $cacheManager = self::getCacheManager($xpdo);
+            if (!$cacheManager || !method_exists($cacheManager, 'set')) {
+                return;
+            }
+
+            $cacheManager->set(self::$cacheKey, true, 0, self::getCacheOptions());
+        } catch (Throwable $e) {
+            self::logCacheError($xpdo, 'write queue schema cache', $e);
+        }
+    }
+
+    /**
+     * @param object $xpdo
+     * @return object|null
+     */
+    private static function getCacheManager($xpdo)
+    {
+        if (!is_object($xpdo) || !method_exists($xpdo, 'getCacheManager')) {
+            return null;
+        }
+
+        $cacheManager = $xpdo->getCacheManager();
+        if (is_object($cacheManager)) {
+            return $cacheManager;
+        }
+
+        if (isset($xpdo->cacheManager) && is_object($xpdo->cacheManager)) {
+            return $xpdo->cacheManager;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private static function getCacheOptions()
+    {
+        $options = array();
+        if (defined('xPDO::OPT_CACHE_KEY')) {
+            $options[constant('xPDO::OPT_CACHE_KEY')] = self::$cacheNamespace;
+        } else {
+            $options['cache_key'] = self::$cacheNamespace;
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param object $xpdo
+     * @param string $action
+     * @param Throwable $e
+     * @return void
+     */
+    private static function logCacheError($xpdo, $action, $e)
+    {
+        self::logCacheErrorMessage($xpdo, $action, $e->getMessage());
+    }
+
+    /**
+     * @param object $xpdo
+     * @param string $action
+     * @param string $message
+     * @return void
+     */
+    private static function logCacheErrorMessage($xpdo, $action, $message)
+    {
+        if (!is_object($xpdo) || !method_exists($xpdo, 'log')) {
+            return;
+        }
+
+        $level = defined('modX::LOG_LEVEL_WARN') ? constant('modX::LOG_LEVEL_WARN') : 2;
+        $xpdo->log(
+            $level,
+            '[Sendex] Failed to ' . $action . ': ' . $message
+        );
+    }
+
+    /**
+     * @param object $cacheManager
+     * @param array<string,mixed> $options
+     * @return void
+     */
+    private static function setCacheSentinel($cacheManager, array $options)
+    {
+        if (!is_object($cacheManager) || !method_exists($cacheManager, 'set')) {
+            return;
+        }
+
+        try {
+            $cacheManager->set(self::$cacheKey, false, 0, $options);
+        } catch (Throwable $e) {
+            // Safety path: next ensure call will re-probe when cache read fails.
+        }
+    }
+
+    /**
      * @param object $xpdo
      * @return bool true when schema is ready (or already ensured)
      */
     public static function ensureClaimFields($xpdo)
     {
         if (self::$ensured) {
+            return true;
+        }
+
+        if (self::getCached($xpdo)) {
+            self::$ensured = true;
+
             return true;
         }
 
@@ -63,7 +257,7 @@ class sxQueueSchema
         }
 
         if ($alters === array()) {
-            self::$ensured = true;
+            self::markEnsured($xpdo);
 
             return true;
         }
@@ -77,7 +271,7 @@ class sxQueueSchema
                 is_array($retry)
                 && isset($retry['claimed_at'], $retry['attempts'], $retry['expires_at'])
             ) {
-                self::$ensured = true;
+                self::markEnsured($xpdo);
 
                 return true;
             }
@@ -92,7 +286,7 @@ class sxQueueSchema
             return false;
         }
 
-        self::$ensured = true;
+        self::markEnsured($xpdo);
 
         return true;
     }
