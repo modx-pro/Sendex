@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2) . '/processors/mgr/likequery.class.php';
+
 /**
  * Newsletter mgr grid query: cheap COUNT in prepareQueryBeforeCount (#73).
  * Row extras (subscriber total, template name) are added in prepareRow — no JOIN/GROUP BY/subquery (#114).
@@ -15,11 +17,12 @@ class sxNewsletterListQuery
      */
     public static function applyFilters($query, array $properties)
     {
-        $search = isset($properties['query']) ? (string) $properties['query'] : '';
-        if ($search !== '') {
+        $search = isset($properties['query']) ? $properties['query'] : '';
+        $like = SendexLikeQuery::prepare($search);
+        if ($like !== null) {
             $query->where(array(
-                'name:LIKE'           => '%' . $search . '%',
-                'OR:description:LIKE' => '%' . $search . '%',
+                'name:LIKE'           => $like,
+                'OR:description:LIKE' => $like,
             ));
         }
 
