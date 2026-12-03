@@ -82,4 +82,25 @@ class NewsletterCheckEmailTest extends TestCase
             return strpos($m, 'Failed to store confirm hash in registry') !== false;
         }));
     }
+
+    public function testGuestSubscribeReturnsErrorWhenRegistryStoreFails()
+    {
+        $this->modx->services['registry'] = new class {
+            public function getRegister($name, $class)
+            {
+                return null;
+            }
+        };
+
+        $result = sxSubscribeConfirm::guestSubscribe(
+            new sxNewsletterSubscription($this->newsletter),
+            'new@example.com',
+            0,
+            1800,
+            true
+        );
+
+        $this->assertSame('error', $result['status']);
+        $this->assertNotSame('', $result['message']);
+    }
 }

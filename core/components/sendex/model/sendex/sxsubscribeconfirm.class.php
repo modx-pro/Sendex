@@ -101,7 +101,20 @@ class sxSubscribeConfirm
             return array('status' => 'already');
         }
         if ($response === false) {
-            return array('status' => 'invalid');
+            if (empty($email) || !preg_match('/.+@.+\..+/i', (string) $email)) {
+                return array('status' => 'invalid');
+            }
+
+            $xpdo = $subscription->newsletter()->xpdo;
+            $message = $xpdo->lexicon('sendex_subscribe_err_confirm');
+            if ($message === 'sendex_subscribe_err_confirm') {
+                $message = 'Could not process subscription confirmation. Please try again later.';
+            }
+
+            return array(
+                'status'  => 'error',
+                'message' => $message,
+            );
         }
 
         return array(
