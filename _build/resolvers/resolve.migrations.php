@@ -67,12 +67,20 @@ if ($object->xpdo) {
                     modX::LOG_LEVEL_ERROR,
                     '[Sendex] Run "composer install --no-dev" in: ' . $componentPath . ' before building the package.'
                 );
+                $modx->log(
+                    modX::LOG_LEVEL_ERROR,
+                    '[Sendex] Database migrations FAILED; package installation/upgrade is incomplete.'
+                );
                 $success = false;
                 break;
             }
 
             if (!file_exists($phinxConfig)) {
                 $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Phinx config not found at: ' . $phinxConfig);
+                $modx->log(
+                    modX::LOG_LEVEL_ERROR,
+                    '[Sendex] Database migrations FAILED; package installation/upgrade is incomplete.'
+                );
                 $success = false;
                 break;
             }
@@ -87,6 +95,10 @@ if ($object->xpdo) {
                 $configArray = require $phinxConfig;
                 if (!isset($configArray['paths']['migrations'])) {
                     $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Invalid Phinx config: missing migrations path');
+                    $modx->log(
+                        modX::LOG_LEVEL_ERROR,
+                        '[Sendex] Database migrations FAILED; package installation/upgrade is incomplete.'
+                    );
                     $success = false;
                     break;
                 }

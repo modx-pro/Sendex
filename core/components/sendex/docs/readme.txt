@@ -12,6 +12,9 @@ Requires PHP 7.4–8.4 and MODX Revolution 2.x.
 Build note: before php _build/build.transport.php, run
   cd core/components/sendex && composer install --no-dev
 so Phinx is packaged under vendor/ for install-time migrations.
+If a migration fails during install/upgrade, check the MODX package manager
+log for the Sendex migration error, fix the cause, and rerun install/upgrade;
+the schema may remain incomplete until migrations succeed.
 
 Features:
 - Newsletters and subscribers in the manager

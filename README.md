@@ -57,7 +57,7 @@ cd ../../..
 php _build/build.transport.php
 ```
 
-On install/upgrade the `migrations` resolver runs `phinx migrate`. CLI on a live site:
+On install/upgrade the `migrations` resolver runs `phinx migrate`. If a migration fails, the resolver logs an explicit Sendex migration error and returns a package-resolver failure (installation/upgrade is incomplete). Check the MODX package manager/setup log, fix the cause (missing `core/components/sendex/vendor/autoload.php`, missing/invalid `phinx.php`, DB permissions, or migration error), then rerun package install/upgrade. The schema may remain incomplete until migrations succeed. CLI on a live site:
 
 ```
 cd core/components/sendex
