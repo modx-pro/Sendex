@@ -22,6 +22,6 @@ class sxSubscriberCode
      */
     public static function generate($userId, $newsletterId, $email)
     {
-        return sha1(uniqid(sha1($userId . $newsletterId . $email), true));
+        return bin2hex(random_bytes(32));
     }
 }

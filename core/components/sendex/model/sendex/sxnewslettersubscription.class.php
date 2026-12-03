@@ -93,7 +93,7 @@ class sxNewsletterSubscription
             return true;
         }
 
-        $hash = sha1(uniqid(sha1($email), true));
+        $hash = bin2hex(random_bytes(32));
 
         sxSubscribeRegistry::store(
             $xpdo,
