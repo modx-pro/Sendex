@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#155] Guest email is validated with `FILTER_VALIDATE_EMAIL` in the snippet, subscribe, confirm, and group paths; manager grids, combo templates, and manager error messages HTML-encode user-controlled values, closing stored XSS via guest email. `FILTER_VALIDATE_EMAIL` is stricter than the previous regex: addresses it rejects (including internationalized domains) are now refused, so use punycode for IDN emails.
 
 ### Fixed
+- [#164] Guest subscribe no longer stores a manager session `user_id` when the visitor is not authenticated in the web context; the guest branch passes `0` unless `$isAuthenticated` is true.
 - [#163] Email unsubscribe links with a valid `code` are handled by any page Sendex snippet regardless of `&id=` mismatch or that snippet newsletter being inactive; `forCode()` still resolves the target newsletter. Form unsubscribe without `code` still requires matching `newsletter_id`.
 - [#162] Manager grid loading masks no longer stick after Ajax errors/timeouts: `Sendex.utils.onAjax` also detaches on `requestexception`, and confirm dialogs arm Ajax listeners only after Yes via `confirmAjax` so Cancel does not leak global Ext.Ajax handlers.
 - [#161] Queue flush no longer treats plugin/claim skips (`false`) as send failures: `firstError` is set only for string mail errors, skips use lexicon text in logs, mgr processors return sent/skipped success messages, and the manager shows those messages via `MODx.msg.status`.
