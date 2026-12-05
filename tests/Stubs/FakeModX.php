@@ -90,6 +90,9 @@ class FakeModX extends modX
     /** @var bool */
     public $queueSaveFail = false;
 
+    /** @var array<int,array> */
+    public $storageRows = array();
+
     public function __construct()
     {
         $this->services['registry'] = new FakeRegistry($this);

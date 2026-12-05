@@ -22,12 +22,13 @@ class sxQueue extends xPDOSimpleObject
             'email_reply'     => $this->email_reply,
         )));
 
-        if (!$this->xpdo->getCount('sxQueue', array('hash' => $hash))) {
-            $this->set('hash', $hash);
-            return parent::save($cacheFlag);
-        } else {
+        if ($this->isNew() && $this->xpdo->getCount('sxQueue', array('hash' => $hash))) {
             return true;
         }
+
+        $this->set('hash', $hash);
+
+        return parent::save($cacheFlag);
     }
 
 
