@@ -46,6 +46,40 @@ class NewsletterQueueUsersTest extends TestCase
         $this->assertSame('a@example.com', $contexts['eligible'][1]['profile']['email']);
     }
 
+    public function testLoadContextsWhitelistsSafeUserFields()
+    {
+        $user = new modUser($this->modx);
+        $user->fromArray(array(
+            'id'            => 1,
+            'username'      => 'ivan',
+            'password'      => 'secret-hash',
+            'salt'          => 'salt-value',
+            'hash_class'    => 'hashing.modPBKDF2',
+            'active'        => 1,
+            'primary_group' => 2,
+        ));
+        $this->modx->users[1] = $user;
+
+        $profile = new modUserProfile($this->modx);
+        $profile->fromArray(array(
+            'internalKey' => 1,
+            'blocked'     => false,
+            'email'       => 'ivan@example.com',
+        ));
+        $this->modx->userProfiles[1] = $profile;
+
+        $contexts = sxNewsletterQueueUsers::loadContexts($this->modx, array(1));
+        $userData = $contexts['eligible'][1]['user'];
+
+        $this->assertSame(1, $userData['id']);
+        $this->assertSame('ivan', $userData['username']);
+        $this->assertSame(1, $userData['active']);
+        $this->assertSame(2, $userData['primary_group']);
+        $this->assertArrayNotHasKey('password', $userData);
+        $this->assertArrayNotHasKey('salt', $userData);
+        $this->assertArrayNotHasKey('hash_class', $userData);
+    }
+
     public function testLoadContextsUsesTwoBatchQueries()
     {
         for ($i = 1; $i <= 50; $i++) {

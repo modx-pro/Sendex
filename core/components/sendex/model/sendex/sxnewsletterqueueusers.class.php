@@ -36,7 +36,7 @@ class sxNewsletterQueueUsers
             }
 
             $eligible[$id] = array(
-                'user'    => $user->toArray(),
+                'user'    => self::safeUserFields($user),
                 'profile' => $profile->toArray(),
             );
         }
@@ -45,5 +45,21 @@ class sxNewsletterQueueUsers
             'eligible'  => $eligible,
             'loadedIds' => $loadedIds,
         );
+    }
+
+    /**
+     * Safe modUser fields exposed as [[+user.*]] in queue templates (#156).
+     *
+     * @param object $user modUser
+     * @return array
+     */
+    protected static function safeUserFields($user)
+    {
+        $data = array();
+        foreach (array('id', 'username', 'active', 'primary_group', 'createdon') as $field) {
+            $data[$field] = $user->get($field);
+        }
+
+        return $data;
     }
 }

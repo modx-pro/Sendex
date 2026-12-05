@@ -4,6 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__, 2) . '/core/components/sendex/model/sendex/sxqueuebodyrenderer.class.php';
 require_once dirname(__DIR__, 2) . '/core/components/sendex/model/sendex/sxqueuesender.class.php';
+require_once __DIR__ . '/../Support/PlaceholderLeakTemplate.php';
 
 class QueueBodyRendererTest extends TestCase
 {
@@ -112,6 +113,78 @@ class QueueBodyRendererTest extends TestCase
         $mail = $this->modx->getService('mail');
         $this->assertTrue(sxQueueSender::deliverMail($queue));
         $this->assertSame('Body for send@example.com', $mail->sets[modMail::MAIL_BODY]);
+    }
+
+    public function testRenderOmitsSensitiveUserFields()
+    {
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 1);
+        $newsletter->set('template', 1);
+        $this->modx->newsletters[1] = $newsletter;
+        $this->modx->templates[1] = new PlaceholderLeakTemplate($this->modx);
+
+        $user = new modUser($this->modx);
+        $user->fromArray(array(
+            'id'         => 7,
+            'username'   => 'ivan',
+            'password'   => 'secret-hash',
+            'salt'       => 'salt-value',
+            'hash_class' => 'hashing.modPBKDF2',
+            'active'     => 1,
+        ));
+        $this->modx->users[7] = $user;
+
+        $profile = new modUserProfile($this->modx);
+        $profile->fromArray(array(
+            'internalKey' => 7,
+            'blocked'     => false,
+            'fullname'    => 'Иван Петров',
+        ));
+        $this->modx->userProfiles[7] = $profile;
+
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 1,
+            'newsletter_id' => 1,
+            'user_id'       => 7,
+            'email'         => 'ivan@example.com',
+        ));
+
+        $body = sxQueueBodyRenderer::render($this->modx, $newsletter, $subscriber);
+
+        $this->assertStringContainsString('user=ivan', $body);
+        $this->assertStringContainsString('password= salt= hash_class=', $body);
+        $this->assertStringNotContainsString('secret-hash', $body);
+        $this->assertStringNotContainsString('salt-value', $body);
+        $this->assertStringNotContainsString('hashing.modPBKDF2', $body);
+    }
+
+    public function testRenderDropsStaleRecipientPlaceholdersBeforeGuestRender()
+    {
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 1);
+        $newsletter->set('template', 1);
+        $this->modx->newsletters[1] = $newsletter;
+        $this->modx->templates[1] = new PlaceholderLeakTemplate($this->modx);
+        $this->modx->toPlaceholders(array(
+            'user'    => array('username' => 'ivan'),
+            'profile' => array('fullname' => 'Иван Петров'),
+        ));
+
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 2,
+            'newsletter_id' => 1,
+            'user_id'       => 0,
+            'email'         => 'guest@example.com',
+        ));
+
+        $body = sxQueueBodyRenderer::render($this->modx, $newsletter, $subscriber);
+
+        $this->assertStringContainsString('profile= user=', $body);
+        $this->assertStringNotContainsString('Иван Петров', $body);
+        $this->assertNull($this->modx->getPlaceholder('profile.fullname'));
+        $this->assertNull($this->modx->getPlaceholder('user.username'));
     }
 
     public function testFlattenNestedResourceLinksRewritesSiteStartAndNumericNesting()

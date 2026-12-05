@@ -78,22 +78,48 @@ class sxQueueBodyRenderer
             }
         }
 
+        self::clearUserProfilePlaceholders($xpdo);
+
         $template->_cacheable = false;
         $template->_processed = false;
         $template->_output = '';
-        $body = $template->process($scriptProperties);
 
-        // Nested [[~[[++site_start]]]] becomes [[~[[57]]]] after ++ expands — invalid link tag.
-        $body = self::flattenNestedResourceLinks($body, (int) $xpdo->getOption('site_start'));
+        try {
+            $body = $template->process($scriptProperties);
 
-        /** @var modParser|null $parser */
-        $parser = sxModxCompat::getParser($xpdo);
-        if ($parser && $parser instanceof modParser) {
-            $maxIterations = (int) $xpdo->getOption('parser_max_iterations', null, 10);
-            $parser->processElementTags('', $body, true, true, '[[', ']]', array(), $maxIterations);
+            // Nested [[~[[++site_start]]]] becomes [[~[[57]]]] after ++ expands — invalid link tag.
+            $body = self::flattenNestedResourceLinks($body, (int) $xpdo->getOption('site_start'));
+
+            /** @var modParser|null $parser */
+            $parser = sxModxCompat::getParser($xpdo);
+            if ($parser && $parser instanceof modParser) {
+                $maxIterations = (int) $xpdo->getOption('parser_max_iterations', null, 10);
+                $parser->processElementTags('', $body, true, true, '[[', ']]', array(), $maxIterations);
+            }
+        } finally {
+            self::clearUserProfilePlaceholders($xpdo);
         }
 
         return $body;
+    }
+
+    /**
+     * modTemplate::process() leaves `user.*` / `profile.*` in the global placeholder store (#156).
+     *
+     * Guests have no user/profile properties, so without this they would see the
+     * previous recipient's values. Cleanup also runs on failure so a long-running
+     * flush cannot carry data into the next row.
+     *
+     * @param object $xpdo
+     */
+    protected static function clearUserProfilePlaceholders($xpdo)
+    {
+        if (!method_exists($xpdo, 'unsetPlaceholders')) {
+            return;
+        }
+
+        $xpdo->unsetPlaceholders('user.');
+        $xpdo->unsetPlaceholders('profile.');
     }
 
     /**

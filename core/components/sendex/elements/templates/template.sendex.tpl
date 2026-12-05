@@ -23,11 +23,9 @@
     <tr><th colspan="2">modUser Object (If a subscriber is an authorized user)</th></tr>
     <tr><td>&#91;&#91;+user.id&#93;&#93;</td><td>[[+user.id]]</td></tr>
     <tr><td>&#91;&#91;+user.username&#93;&#93;</td><td>[[+user.username]]</td></tr>
-    <tr><td>&#91;&#91;+user.password&#93;&#93;</td><td>[[+user.password]]</td></tr>
-    <tr><td>&#91;&#91;+user.class_key&#93;&#93;</td><td>[[+user.class_key]]</td></tr>
     <tr><td>&#91;&#91;+user.active&#93;&#93;</td><td>[[+user.active]]</td></tr>
     <tr><td>&#91;&#91;+user.primary_group&#93;&#93;</td><td>[[+user.primary_group]]</td></tr>
-    <tr><td>&#91;&#91;+user.sudo&#93;&#93;</td><td>[[+user.sudo]]</td></tr>
+    <tr><td>&#91;&#91;+user.createdon&#93;&#93;</td><td>[[+user.createdon]]</td></tr>
 
     <tr><th colspan="2">modUserProfile Object (If a subscriber is an authorized user)</th></tr>
     <tr><td>&#91;&#91;+profile.id&#93;&#93;</td><td>[[+profile.id]]</td></tr>
