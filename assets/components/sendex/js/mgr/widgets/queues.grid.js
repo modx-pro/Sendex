@@ -64,15 +64,15 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
     ,confirmCreateQueues: function(combo, newsletter, e) {
         const name = Ext.util.Format.htmlEncode((newsletter && newsletter.data && newsletter.data.name) || '');
         const text = _('sendex_queues_add_confirm_text').split('[[+newsletter]]').join(name);
-        MODx.msg.confirm({
-            title: _('sendex_queues_add_confirm_title')
-            ,text: text
-            ,url: Sendex.config.connector_url
-            ,params: {
-                action: 'mgr/queue/add'
-                ,newsletter_id: newsletter.id
-            }
-            ,listeners: {
+        Sendex.utils.confirmAjax(this.getEl(), {
+            title: _('sendex_queues_add_confirm_title'),
+            text: text,
+            url: Sendex.config.connector_url,
+            params: {
+                action: 'mgr/queue/add',
+                newsletter_id: newsletter.id
+            },
+            listeners: {
                 success: {fn:function(r) {
                     Sendex.utils.showSuccessStatus(r);
                     this.refresh();
@@ -115,13 +115,11 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
     }
 
     ,sendAll: function() {
-        Sendex.utils.onAjax(this.getEl());
-
-        MODx.msg.confirm({
-            title: _('sendex_queues_send_all')
-            ,text: _('sendex_queues_send_all_confirm')
-            ,url: Sendex.config.connector_url
-            ,params: {
+        Sendex.utils.confirmAjax(this.getEl(), {
+            title: _('sendex_queues_send_all'),
+            text: _('sendex_queues_send_all_confirm'),
+            url: Sendex.config.connector_url,
+            params: {
                 action: 'mgr/queue/send_all'
             },
             listeners: {
@@ -136,12 +134,10 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
     },
 
     removeAll: function() {
-        Sendex.utils.onAjax(this.getEl());
-
-        MODx.msg.confirm({
-            title: _('sendex_queues_remove_all')
-            ,text: _('sendex_queues_remove_all_confirm')
-            ,url: Sendex.config.connector_url,
+        Sendex.utils.confirmAjax(this.getEl(), {
+            title: _('sendex_queues_remove_all'),
+            text: _('sendex_queues_remove_all_confirm'),
+            url: Sendex.config.connector_url,
             params: {
                 action: 'mgr/queue/remove_all'
             },

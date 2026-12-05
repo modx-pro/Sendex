@@ -173,12 +173,11 @@ Ext.extend(Sendex.grid.Newsletters,MODx.grid.Grid,Ext.apply({
     }
 
     ,sendNewsletter: function(grid, e) {
-        var ids = this.requireSelectedIds('sendex_newsletters_err_ns');
+        const ids = this.requireSelectedIds('sendex_newsletters_err_ns');
         if (!ids) {
             return;
         }
-        Sendex.utils.onAjax(this.getEl());
-        MODx.msg.confirm({
+        Sendex.utils.confirmAjax(this.getEl(), {
             title: _('sendex_newsletter_send'),
             text: _('sendex_newsletter_send_confirm'),
             url: Sendex.config.connector_url,
@@ -338,13 +337,12 @@ Sendex.window.UpdateNewsletter = function(config) {
 };
 Ext.extend(Sendex.window.UpdateNewsletter,MODx.Window,{
     sendToSubscribers: function() {
-        var field = this.fp.getForm().findField('id');
-        var id = field ? field.getValue() : 0;
+        const field = this.fp.getForm().findField('id');
+        const id = field ? field.getValue() : 0;
         if (!id) {
             return;
         }
-        Sendex.utils.onAjax(this.getEl());
-        MODx.msg.confirm({
+        Sendex.utils.confirmAjax(this.getEl(), {
             title: _('sendex_newsletter_send'),
             text: _('sendex_newsletter_send_confirm'),
             url: Sendex.config.connector_url,
@@ -431,35 +429,47 @@ Ext.extend(Sendex.grid.NewsletterSubscribers,MODx.grid.Grid, Ext.apply({
     ,addSubscriber: function(combo, user, e) {
         combo.reset();
         Sendex.utils.onAjax(this.getEl());
-
-        MODx.Ajax.request({
-            url: Sendex.config.connector_url
-            ,params: {
-                action: 'mgr/newsletter/subscriber/create'
-                ,user_id: user.id
-                ,newsletter_id: this.config.record.id
+        try {
+            MODx.Ajax.request({
+                url: Sendex.config.connector_url
+                ,params: {
+                    action: 'mgr/newsletter/subscriber/create'
+                    ,user_id: user.id
+                    ,newsletter_id: this.config.record.id
+                }
+                ,listeners: {
+                    success: {fn:function(r) {this.refresh();},scope:this}
+                }
+            });
+        } catch (err) {
+            if (typeof Sendex.utils._ajaxDetach === 'function') {
+                Sendex.utils._ajaxDetach();
             }
-            ,listeners: {
-                success: {fn:function(r) {this.refresh();},scope:this}
-            }
-        });
+            throw err;
+        }
     }
 
     ,addSubscribers: function(combo, group, e) {
         combo.reset();
         Sendex.utils.onAjax(this.getEl());
-
-        MODx.Ajax.request({
-            url: Sendex.config.connector_url
-            ,params: {
-                action: 'mgr/newsletter/subscriber/add_group'
-                ,group_id: group.id
-                ,newsletter_id: this.config.record.id
+        try {
+            MODx.Ajax.request({
+                url: Sendex.config.connector_url
+                ,params: {
+                    action: 'mgr/newsletter/subscriber/add_group'
+                    ,group_id: group.id
+                    ,newsletter_id: this.config.record.id
+                }
+                ,listeners: {
+                    success: {fn:function(r) {this.refresh();},scope:this}
+                }
+            });
+        } catch (err) {
+            if (typeof Sendex.utils._ajaxDetach === 'function') {
+                Sendex.utils._ajaxDetach();
             }
-            ,listeners: {
-                success: {fn:function(r) {this.refresh();},scope:this}
-            }
-        });
+            throw err;
+        }
     }
 
     ,removeSubscriber:function(btn,e) {
