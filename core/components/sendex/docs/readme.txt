@@ -31,6 +31,11 @@ Front-end snippet:
 Cron (from the site root, or adjust the path):
 php core/components/sendex/cron/send.php
 
+If MODX core is outside the web root, pass config.core.php explicitly:
+php /path/to/core/components/sendex/cron/send.php /path/to/config.core.php
+# or:
+MODX_CONFIG_CORE=/path/to/config.core.php php /path/to/core/components/sendex/cron/send.php
+
 Documentation:
 https://docs.modx.pro/komponentyi/sendex
 
