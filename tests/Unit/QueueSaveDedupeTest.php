@@ -162,14 +162,8 @@ class QueueSaveDedupeTest extends TestCase
     private function hashFor($queue)
     {
         return sha1(serialize(array(
-            'subscriber_id'   => $queue->get('subscriber_id'),
-            'newsletter_id'   => $queue->get('newsletter_id'),
-            'email_to'        => $queue->get('email_to'),
-            'email_subject'   => $queue->get('email_subject'),
-            'email_body'      => $queue->get('email_body'),
-            'email_from'      => $queue->get('email_from'),
-            'email_from_name' => $queue->get('email_from_name'),
-            'email_reply'     => $queue->get('email_reply'),
+            'subscriber_id' => $queue->get('subscriber_id'),
+            'newsletter_id' => $queue->get('newsletter_id'),
         )));
     }
 

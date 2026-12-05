@@ -30,7 +30,7 @@ Sendex.grid.Queues = function(config) {
                 xtype: 'sendex-combo-newsletter',
                 width: 300,
                 listeners: {
-                    select: {fn: this.createQueues, scope: this}
+                    select: {fn: this.confirmCreateQueues, scope: this}
                 }
             },
             '->',
@@ -48,14 +48,6 @@ Sendex.grid.Queues = function(config) {
                 scope: this
             }
         ]
-        /*
-        listeners: {
-            rowDblClick: function(grid, rowIndex, e) {
-                var row = grid.store.getAt(rowIndex);
-                this.update(grid, e, row);
-            }
-        }
-         */
     });
 
     Sendex.grid.Queues.superclass.constructor.call(this, config);
@@ -69,9 +61,11 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
         this.addContextMenuItem(menu);
     }
 
-    ,createQueues: function(combo, newsletter, e) {
-        MODx.Ajax.request({
-            url: Sendex.config.connector_url
+    ,confirmCreateQueues: function(combo, newsletter, e) {
+        MODx.msg.confirm({
+            title: _('sendex_queues_add_confirm_title')
+            ,text: _('sendex_queues_add_confirm_text', {newsletter: newsletter.data.name})
+            ,url: Sendex.config.connector_url
             ,params: {
                 action: 'mgr/queue/add'
                 ,newsletter_id: newsletter.id
@@ -136,9 +130,9 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
         Sendex.utils.onAjax(this.getEl());
 
         MODx.msg.confirm({
-            title: _('sendex_queues_remove_all'),
-            text: _('sendex_queues_remove_all_confirm'),
-            url: Sendex.config.connector_url,
+            title: _('sendex_queues_remove_all')
+            ,text: _('sendex_queues_remove_all_confirm')
+            ,url: Sendex.config.connector_url,
             params: {
                 action: 'mgr/queue/remove_all'
             },

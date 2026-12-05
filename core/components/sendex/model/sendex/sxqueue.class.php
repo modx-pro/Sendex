@@ -11,17 +11,11 @@ class sxQueue extends xPDOSimpleObject
             return false;
         }
 
-        $hash = sha1(serialize(array(
-            'subscriber_id'   => $this->subscriber_id,
-            'newsletter_id'   => $this->newsletter_id,
-            'email_to'        => $this->email_to,
-            'email_subject'   => $this->email_subject,
-            'email_body'      => $this->email_body,
-            'email_from'      => $this->email_from,
-            'email_from_name' => $this->email_from_name,
-            'email_reply'     => $this->email_reply,
-        )));
+        $hash = $this->computeHash();
 
+        // If a row with this hash already exists, skip insertion (dedup).
+        // Return true to signal "already present" so callers can distinguish
+        // from an actual save failure.
         if ($this->isNew() && $this->xpdo->getCount('sxQueue', array('hash' => $hash))) {
             return true;
         }
@@ -29,6 +23,23 @@ class sxQueue extends xPDOSimpleObject
         $this->set('hash', $hash);
 
         return parent::save($cacheFlag);
+    }
+
+    /**
+     * Compute deduplication hash.
+     * Always unique by (newsletter_id, subscriber_id) so that re-queuing
+     * after header/subject changes does not create duplicate pending rows.
+     *
+     * @return string
+     */
+    protected function computeHash()
+    {
+        $fields = array(
+            'subscriber_id' => $this->subscriber_id,
+            'newsletter_id' => $this->newsletter_id,
+        );
+
+        return sha1(serialize($fields));
     }
 
 
