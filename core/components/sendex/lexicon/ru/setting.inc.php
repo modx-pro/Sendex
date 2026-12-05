@@ -16,3 +16,5 @@ $_lang['setting_sendex_confirm_rate_limit_desc'] = 'Не более одного
 $_lang['setting_sendex_csrf_protect'] = 'Включить CSRF-защиту на фронтенде';
 $_lang['setting_sendex_csrf_protect_desc'] = 'Добавляет CSRF-токен в формы подписки/отписки и проверяет его в snippet/AJAX. '
     . 'Включена по умолчанию; кастомные чанки форм должны содержать скрытое поле sendex_csrf.';
+$_lang['setting_sendex_queue_max_attempts'] = 'Максимум попыток отправки письма из очереди';
+$_lang['setting_sendex_queue_max_attempts_desc'] = 'Сколько раз cron может повторить отправку одного письма после ошибки. 0 отключает лимит (не рекомендуется). После исчерпания попыток письмо удаляется из очереди с записью в лог.';

@@ -24,6 +24,11 @@ class sxQueueBodyRenderer
         return trim((string) self::field($queue, 'email_body')) !== '';
     }
 
+    public const RENDER_SKIP_RECIPIENT_INELIGIBLE = 'recipient_ineligible';
+    public const RENDER_ERROR_TEMPLATE_MISSING = 'template_missing';
+    public const RENDER_ERROR_NEWSLETTER_MISSING = 'newsletter_missing';
+    public const RENDER_ERROR_SUBSCRIBER_MISSING = 'subscriber_missing';
+
     /**
      * @param object $xpdo
      * @param object $queue sxQueue-like
@@ -44,6 +49,43 @@ class sxQueueBodyRenderer
         }
 
         return self::render($xpdo, $newsletter, $subscriber);
+    }
+
+    /**
+     * Classify why renderForQueue() would return false.
+     *
+     * @param object $xpdo
+     * @param object $queue sxQueue-like
+     * @return string
+     */
+    public static function renderFailureReason($xpdo, $queue)
+    {
+        $newsletterId = (int) self::field($queue, 'newsletter_id');
+        $newsletter = $xpdo->getObject('sxNewsletter', $newsletterId);
+        if (!$newsletter) {
+            return self::RENDER_ERROR_NEWSLETTER_MISSING;
+        }
+
+        $subscriber = self::resolveSubscriber($xpdo, $queue, $newsletterId);
+        if (!$subscriber) {
+            return self::RENDER_ERROR_SUBSCRIBER_MISSING;
+        }
+
+        $templateId = (int) $newsletter->get('template');
+        $template = $templateId > 0 ? $xpdo->getObject('modTemplate', $templateId) : null;
+        if (!$template || !($template instanceof modTemplate)) {
+            return self::RENDER_ERROR_TEMPLATE_MISSING;
+        }
+
+        $userId = (int) $subscriber->get('user_id');
+        if ($userId > 0) {
+            $contexts = sxNewsletterQueueUsers::loadContexts($xpdo, array($userId));
+            if (in_array($userId, $contexts['loadedIds'], true) && !isset($contexts['eligible'][$userId])) {
+                return self::RENDER_SKIP_RECIPIENT_INELIGIBLE;
+            }
+        }
+
+        return '';
     }
 
     /**

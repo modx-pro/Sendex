@@ -5,6 +5,7 @@ require_once dirname(__FILE__) . '/sxnewslettermailer.class.php';
 require_once dirname(__FILE__) . '/sxqueuebodyrenderer.class.php';
 require_once dirname(__FILE__) . '/sxsendexevent.class.php';
 require_once dirname(__FILE__) . '/sxmodxcompat.class.php';
+require_once dirname(__FILE__) . '/sxqueueschema.class.php';
 
 /**
  * Single entry point for queue delivery (#65): cron and mgr processors call flush/sendOne.
@@ -45,9 +46,13 @@ class sxQueueSender
             : array(__CLASS__, 'sendOne');
 
         $query = $xpdo->newQuery('sxQueue');
+        if (sxQueueSchema::ensureClaimFields($xpdo)) {
+            $query->where('(claimed_at IS NULL OR (expires_at IS NOT NULL AND expires_at < NOW()))');
+        }
         if (!empty($options['criteria']) && is_array($options['criteria'])) {
             $query->where($options['criteria']);
         }
+        $query->sortby('id', 'ASC');
         if (isset($options['limit']) && (int) $options['limit'] > 0) {
             $query->limit((int) $options['limit']);
         }
@@ -120,7 +125,21 @@ class sxQueueSender
 
         $message = sxNewsletterMailer::messageFromQueue($queue);
         if ($message === false) {
-            return $xpdo->lexicon('sendex_newsletter_err_no_template');
+            $reason = sxQueueBodyRenderer::renderFailureReason($xpdo, $queue);
+            if (
+                $reason === sxQueueBodyRenderer::RENDER_SKIP_RECIPIENT_INELIGIBLE
+                || $reason === sxQueueBodyRenderer::RENDER_ERROR_SUBSCRIBER_MISSING
+            ) {
+                return false;
+            }
+            if ($reason === sxQueueBodyRenderer::RENDER_ERROR_NEWSLETTER_MISSING) {
+                return $xpdo->lexicon('sendex_newsletter_err_newsletter_missing');
+            }
+            if ($reason === sxQueueBodyRenderer::RENDER_ERROR_TEMPLATE_MISSING) {
+                return $xpdo->lexicon('sendex_newsletter_err_template_missing');
+            }
+
+            return $xpdo->lexicon('sendex_newsletter_err_render');
         }
 
         $params = array(

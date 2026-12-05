@@ -17,3 +17,5 @@ $_lang['setting_sendex_confirm_rate_limit_desc'] = 'Maximum one confirmation ema
 $_lang['setting_sendex_csrf_protect'] = 'Enable frontend CSRF protection';
 $_lang['setting_sendex_csrf_protect_desc'] = 'Adds a CSRF token to subscribe/unsubscribe forms and validates it in snippet/AJAX requests. '
     . 'Enabled by default; custom form chunks must include the sendex_csrf hidden field.';
+$_lang['setting_sendex_queue_max_attempts'] = 'Maximum queue send attempts';
+$_lang['setting_sendex_queue_max_attempts_desc'] = 'How many times cron may retry one queue email after a send error. 0 disables the limit (not recommended). After the limit is reached the queue row is removed and the failure is logged.';

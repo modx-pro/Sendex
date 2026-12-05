@@ -476,9 +476,11 @@ class FakeModX extends modX
     {
         $where = array();
         $limit = null;
+        $sortby = array();
         if ($criteria instanceof FakeQuery) {
             $where = $criteria->where;
             $limit = $criteria->limit;
+            $sortby = $criteria->sortby;
         } elseif (is_array($criteria)) {
             $where = $criteria;
         }
@@ -488,12 +490,37 @@ class FakeModX extends modX
             $ids = array_map('intval', $where['id:IN']);
         }
 
+        $claimAvailable = false;
+        foreach ($where as $key => $value) {
+            if (is_int($key) && is_string($value) && strpos($value, 'claimed_at IS NULL') !== false) {
+                $claimAvailable = true;
+                break;
+            }
+        }
+
         $out = array();
         foreach ($this->queues as $queue) {
             if ($ids && !in_array((int) $queue->get('id'), $ids, true)) {
                 continue;
             }
+            if ($claimAvailable && !$this->queueIsClaimAvailable($queue)) {
+                continue;
+            }
             $out[] = $queue;
+        }
+
+        foreach ($sortby as $sort) {
+            $field = $sort[0];
+            $dir = isset($sort[1]) ? $sort[1] : 'ASC';
+            usort($out, function ($a, $b) use ($field, $dir) {
+                $av = $a->get($field);
+                $bv = $b->get($field);
+                if ($av == $bv) {
+                    return 0;
+                }
+                $cmp = ($av < $bv) ? -1 : 1;
+                return $dir === 'DESC' ? -$cmp : $cmp;
+            });
         }
 
         if ($limit !== null && $limit > 0) {
@@ -501,6 +528,25 @@ class FakeModX extends modX
         }
 
         return $out;
+    }
+
+    /**
+     * @param sxQueue $queue
+     * @return bool
+     */
+    private function queueIsClaimAvailable($queue)
+    {
+        $claimedAt = $queue->get('claimed_at');
+        if ($claimedAt === null || $claimedAt === '') {
+            return true;
+        }
+
+        $expiresAt = $queue->get('expires_at');
+        if ($expiresAt === null || $expiresAt === '') {
+            return false;
+        }
+
+        return strtotime((string) $expiresAt) < time();
     }
 
     /**

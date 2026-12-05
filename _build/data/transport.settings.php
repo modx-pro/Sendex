@@ -33,6 +33,12 @@ $tmp = [
         'key'   => 'sendex_csrf_protect',
         'area'  => 'sendex_main',
     ),
+    'queue_max_attempts' => array(
+        'xtype' => 'numberfield',
+        'value' => 5,
+        'key'   => 'sendex_queue_max_attempts',
+        'area'  => 'sendex_main',
+    ),
 ];
 
 foreach ($tmp as $k => $v) {
