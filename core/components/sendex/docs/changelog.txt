@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#155] Guest email is validated with `FILTER_VALIDATE_EMAIL` in the snippet, subscribe, confirm, and group paths; manager grids, combo templates, and manager error messages HTML-encode user-controlled values, closing stored XSS via guest email. `FILTER_VALIDATE_EMAIL` is stricter than the previous regex: addresses it rejects (including internationalized domains) are now refused, so use punycode for IDN emails.
 
 ### Fixed
+- [#167] Upgrade migration `subscriber_unique_email` collapses duplicate `(newsletter_id, email)` rows (prefer `user_id > 0`, else `MIN(id)`), remaps `sendex_queue.subscriber_id`, then adds the unique index so 1.x guest+user pairs no longer fail `ADD UNIQUE` or leave the table without `key`.
 - [#169] Guest subscriber rows are attached only to active, non-blocked users in `resolveUserId` and `attachGuestsForUser` (OnUserActivate / OnUserSave), matching the queue eligibility gate so inactive or blocked profiles no longer steal guests that `addQueues` would skip.
 - [#164] Guest subscribe no longer stores a manager session `user_id` when the visitor is not authenticated in the web context; the guest branch passes `0` unless `$isAuthenticated` is true.
 - [#163] Email unsubscribe links with a valid `code` are handled by any page Sendex snippet regardless of `&id=` mismatch or that snippet newsletter being inactive; `forCode()` still resolves the target newsletter. Form unsubscribe without `code` still requires matching `newsletter_id`.
