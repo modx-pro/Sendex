@@ -45,15 +45,25 @@ class InitialSchema extends AbstractMigration
      */
     protected function bootModx()
     {
-        $modxConfigPath = dirname(__FILE__, 5) . '/config.core.php';
-        if (!file_exists($modxConfigPath)) {
-            throw new RuntimeException('MODX config.core.php not found');
-        }
+        require_once dirname(__DIR__) . '/model/sendex/sxmodxconfigpath.class.php';
 
-        if (!defined('MODX_CORE_PATH')) {
+        if (!sxModxConfigPath::corePathDefined()) {
+            $env = getenv('MODX_CONFIG_CORE');
+            $modxConfigPath = sxModxConfigPath::resolveConfigCoreFile(
+                null,
+                dirname(__FILE__, 5) . '/config.core.php',
+                ($env !== false && $env !== '') ? $env : null
+            );
+            if ($modxConfigPath === null) {
+                throw new RuntimeException(
+                    'MODX_CORE_PATH is not defined and config.core.php was not found'
+                    . ' (set MODX_CONFIG_CORE or place config.core.php next to the web root)'
+                );
+            }
             require_once $modxConfigPath;
         }
-        if (!defined('MODX_CORE_PATH')) {
+
+        if (!sxModxConfigPath::corePathDefined()) {
             throw new RuntimeException('MODX_CORE_PATH not defined');
         }
 

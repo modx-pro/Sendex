@@ -50,5 +50,7 @@ class ConnectorBootstrapContractTest extends TestCase
         $this->assertStringContainsString('bootstrap.php', $source);
         $this->assertStringContainsString('sendexBootstrap($modx)', $source);
         $this->assertStringContainsString('sxQueueSender::flush', $source);
+        $this->assertStringContainsString('sxModxConfigPath', $source);
+        $this->assertStringContainsString('MODX_CONFIG_CORE', $source);
     }
 }
