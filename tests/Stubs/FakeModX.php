@@ -509,6 +509,58 @@ class FakeModX extends modX
      *
      * @return int
      */
+    public function removeCollection($class, $criteria = array())
+    {
+        $criteria = is_array($criteria) ? $criteria : array();
+        $removed = 0;
+
+        if ($class === 'sxQueue') {
+            foreach ($this->queues as $index => $queue) {
+                $match = true;
+                foreach ($criteria as $key => $value) {
+                    if ((string) $queue->get($key) !== (string) $value) {
+                        $match = false;
+                        break;
+                    }
+                }
+                if ($match) {
+                    unset($this->queues[$index]);
+                    $removed++;
+                }
+            }
+            $this->queues = array_values($this->queues);
+
+            return $removed;
+        }
+
+        if ($class === 'sxSubscriber') {
+            foreach ($this->subscribers as $index => $subscriber) {
+                $match = true;
+                foreach ($criteria as $key => $value) {
+                    if ((string) $subscriber->get($key) !== (string) $value) {
+                        $match = false;
+                        break;
+                    }
+                }
+                if ($match) {
+                    unset($this->subscribers[$index]);
+                    $removed++;
+                }
+            }
+            $this->subscribers = array_values($this->subscribers);
+
+            return $removed;
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param string $class
+     * @param array $criteria
+     *
+     * @return int
+     */
     public function getCount($class, $criteria = array())
     {
         if ($class === 'sxQueue') {

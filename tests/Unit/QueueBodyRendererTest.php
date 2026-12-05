@@ -115,6 +115,93 @@ class QueueBodyRendererTest extends TestCase
         $this->assertSame('Body for send@example.com', $mail->sets[modMail::MAIL_BODY]);
     }
 
+    public function testDeliverMailSkipsMissingSubscriberWithoutSending()
+    {
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id'              => 9,
+            'newsletter_id'   => 1,
+            'subscriber_id'   => 404,
+            'email_to'        => 'gone@example.com',
+            'email_subject'   => 'Hi',
+            'email_body'      => '',
+            'email_from'      => 'from@example.com',
+            'email_from_name' => 'From',
+            'email_reply'     => 'from@example.com',
+        ));
+
+        /** @var FakeMail $mail */
+        $mail = $this->modx->getService('mail');
+        $this->assertTrue(sxQueueBodyRenderer::isMissingSubscriber($this->modx, $queue));
+        $this->assertFalse(sxQueueSender::deliverMail($queue));
+        $this->assertSame(array(), $mail->sets);
+    }
+
+    public function testSendOneDropsClaimedRowWhenSubscriberMissing()
+    {
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id'              => 11,
+            'newsletter_id'   => 1,
+            'subscriber_id'   => 404,
+            'email_to'        => 'gone@example.com',
+            'email_subject'   => 'Hi',
+            'email_body'      => 'pre-rendered',
+            'email_from'      => 'from@example.com',
+            'email_from_name' => 'From',
+            'email_reply'     => 'from@example.com',
+        ));
+        $this->modx->queues[] = $queue;
+
+        /** @var FakeMail $mail */
+        $mail = $this->modx->getService('mail');
+        $this->assertFalse(sxQueueSender::sendOne($queue));
+        $this->assertCount(0, $this->modx->queues);
+        $this->assertSame(array(), $mail->sets);
+    }
+
+    public function testRenderForQueueStillBuildsGuestWhenSubscriberIdZero()
+    {
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 1);
+        $newsletter->set('template', 1);
+        $this->modx->newsletters[1] = $newsletter;
+        $this->modx->templates[1] = new modTemplate();
+
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'newsletter_id' => 1,
+            'subscriber_id' => 0,
+            'email_to'      => 'legacy-guest@example.com',
+            'email_body'    => '',
+        ));
+
+        $this->assertFalse(sxQueueBodyRenderer::isMissingSubscriber($this->modx, $queue));
+        $this->assertSame(
+            'Body for legacy-guest@example.com',
+            sxQueueBodyRenderer::renderForQueue($this->modx, $queue)
+        );
+    }
+
+    public function testRenderForQueueReturnsFalseWhenSubscriberIdMissing()
+    {
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 1);
+        $newsletter->set('template', 1);
+        $this->modx->newsletters[1] = $newsletter;
+        $this->modx->templates[1] = new modTemplate();
+
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'newsletter_id' => 1,
+            'subscriber_id' => 88,
+            'email_to'      => 'gone@example.com',
+            'email_body'    => '',
+        ));
+
+        $this->assertFalse(sxQueueBodyRenderer::renderForQueue($this->modx, $queue));
+    }
+
     public function testRenderOmitsSensitiveUserFields()
     {
         $newsletter = new TestableNewsletter($this->modx);

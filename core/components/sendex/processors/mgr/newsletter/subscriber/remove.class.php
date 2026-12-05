@@ -34,8 +34,16 @@ class sxSubscriberRemoveProcessor extends sxSendexProcessor
                         ? $result
                         : $this->modx->lexicon('sendex_subscriber_err_remove');
                 }
-            } elseif (!$subscriber->remove()) {
-                $errors[] = $this->modx->lexicon('sendex_subscriber_err_remove');
+            } else {
+                // Newsletter gone: still drop the subscriber and any pending queue rows (#157).
+                $subscriberId = (int) $subscriber->get('id');
+                if (!$subscriber->remove()) {
+                    $errors[] = $this->modx->lexicon('sendex_subscriber_err_remove');
+                } elseif ($subscriberId > 0) {
+                    $this->modx->removeCollection('sxQueue', array(
+                        'subscriber_id' => $subscriberId,
+                    ));
+                }
             }
         }
 

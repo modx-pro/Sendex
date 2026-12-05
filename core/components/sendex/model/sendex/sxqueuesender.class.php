@@ -2,6 +2,7 @@
 
 require_once dirname(__FILE__) . '/sxqueuedeliver.class.php';
 require_once dirname(__FILE__) . '/sxnewslettermailer.class.php';
+require_once dirname(__FILE__) . '/sxqueuebodyrenderer.class.php';
 require_once dirname(__FILE__) . '/sxsendexevent.class.php';
 require_once dirname(__FILE__) . '/sxmodxcompat.class.php';
 
@@ -111,6 +112,12 @@ class sxQueueSender
     public static function deliverMail($queue)
     {
         $xpdo = $queue->xpdo;
+
+        // Orphan subscriber_id: drop without retry (unsubscribe already removed the row, #157).
+        if (sxQueueBodyRenderer::isMissingSubscriber($xpdo, $queue)) {
+            return false;
+        }
+
         $message = sxNewsletterMailer::messageFromQueue($queue);
         if ($message === false) {
             return $xpdo->lexicon('sendex_newsletter_err_no_template');

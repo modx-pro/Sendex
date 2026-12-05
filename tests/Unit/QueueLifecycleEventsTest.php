@@ -25,11 +25,11 @@ class QueueLifecycleEventsTest extends TestCase
         $this->newsletter->set('email_from_name', 'From');
         $this->newsletter->set('email_reply', 'reply@example.com');
         $this->modx->templates[1] = new modTemplate();
+        $this->addGuestSubscriber();
     }
 
     public function testBeforeAddQueuesCancelPreventsQueueRows()
     {
-        $this->addGuestSubscriber();
         $this->modx->invokeResponses['sxOnBeforeAddQueues'] = array('blocked');
 
         $this->assertSame('blocked', $this->newsletter->addQueues());
@@ -39,8 +39,6 @@ class QueueLifecycleEventsTest extends TestCase
 
     public function testAddQueuesFiresAfterEventWithCreatedCount()
     {
-        $this->addGuestSubscriber();
-
         $this->assertSame(1, $this->newsletter->addQueues());
         $names = array_column($this->modx->invoked, 0);
         $this->assertContains('sxOnBeforeAddQueues', $names);
