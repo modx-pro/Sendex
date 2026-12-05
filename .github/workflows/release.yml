@@ -126,7 +126,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           # Changelog headings are like [2.0.1-pl]; tag may be v2.0.1 or v2.0.1-pl
           awk -v ver="$VERSION" '
-            $0 ~ "^## \[" ver "(-pl)?\]" {print; show=1; next}
+            $0 ~ "^## \\[" ver "(-pl)?\\]" {print; show=1; next}
             show && /^## \[/ {exit}
             show {print}
           ' core/components/sendex/docs/changelog.txt > release-notes.md
