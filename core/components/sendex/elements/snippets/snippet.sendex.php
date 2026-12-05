@@ -53,7 +53,7 @@ $placeholders['message'] = '';
 $placeholders['class'] = '';
 $placeholders['error'] = 0;
 $placeholders['widget_key'] = $widgetKey;
-$placeholders['csrf_token'] = $csrfRequired ? sxSubscribeCsrf::token() : '';
+$placeholders['csrf_token'] = $csrfRequired ? sxSubscribeCsrf::token($modx) : '';
 
 $newsletterId = (int) $id;
 $handlesRequest = !empty($_REQUEST['sx_action'])
@@ -106,7 +106,7 @@ if ($handlesRequest) {
     $mustValidateCsrf = $csrfRequired
         && in_array($action, array('subscribe', 'unsubscribe'), true)
         && !$isCodeUnsubscribe;
-    if ($mustValidateCsrf && !sxSubscribeCsrf::isValid($modx->getOption('sendex_csrf', $_REQUEST, ''))) {
+    if ($mustValidateCsrf && !sxSubscribeCsrf::isValid($modx->getOption('sendex_csrf', $_REQUEST, ''), $modx)) {
         $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_csrf');
         $placeholders['error'] = 1;
     }
@@ -215,7 +215,7 @@ if ($handlesRequest) {
                                 'class'   => '',
                                 'error'   => 0,
                                 'widget_key' => $widgetKey,
-                                'csrf_token' => $csrfRequired ? sxSubscribeCsrf::token() : '',
+                                'csrf_token' => $csrfRequired ? sxSubscribeCsrf::token($modx) : '',
                             )
                         );
                         if ($isAuthenticated) {
