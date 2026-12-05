@@ -54,9 +54,40 @@ class SubscriberMergeTest extends TestCase
 
         $user = new modUser($this->modx);
         $user->set('id', 8);
+        $user->set('active', 1);
 
         $this->assertSame(1, sxSubscriberMerge::attachGuestsForUser($this->modx, $user));
         $this->assertSame(8, (int) $this->modx->subscribers[0]->get('user_id'));
+    }
+
+    public function testAttachGuestsForUserSkipsInactiveUser()
+    {
+        $this->modx->subscribers[] = $this->guest(1, 10, 'member@example.com');
+        $this->modx->profiles[8] = 'member@example.com';
+
+        $user = new modUser($this->modx);
+        $user->set('id', 8);
+        $user->set('active', 0);
+
+        $this->assertSame(0, sxSubscriberMerge::attachGuestsForUser($this->modx, $user));
+        $this->assertSame(0, (int) $this->modx->subscribers[0]->get('user_id'));
+    }
+
+    public function testAttachGuestsForUserSkipsBlockedProfile()
+    {
+        $this->modx->subscribers[] = $this->guest(1, 10, 'member@example.com');
+        $profile = new modUserProfile($this->modx);
+        $profile->set('internalKey', 8);
+        $profile->set('email', 'member@example.com');
+        $profile->set('blocked', true);
+        $this->modx->userProfiles[8] = $profile;
+
+        $user = new modUser($this->modx);
+        $user->set('id', 8);
+        $user->set('active', 1);
+
+        $this->assertSame(0, sxSubscriberMerge::attachGuestsForUser($this->modx, $user));
+        $this->assertSame(0, (int) $this->modx->subscribers[0]->get('user_id'));
     }
 
     public function testAttachGuestsByEmailWithLargeGuestPoolUpdatesOnlyMatchingRows()

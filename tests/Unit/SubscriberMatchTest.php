@@ -51,9 +51,69 @@ class SubscriberMatchTest extends TestCase
     {
         $modx = new FakeModX();
         $modx->profiles[12] = 'user@example.com';
+        $user = new modUser($modx);
+        $user->set('id', 12);
+        $user->set('active', 1);
+        $modx->users[12] = $user;
 
         $this->assertSame(12, sxSubscriberMatch::resolveUserId($modx, 0, 'user@example.com'));
         $this->assertSame(7, sxSubscriberMatch::resolveUserId($modx, 7, 'user@example.com'));
         $this->assertSame(0, sxSubscriberMatch::resolveUserId($modx, 0, 'missing@example.com'));
+    }
+
+    public function testResolveUserIdSkipsInactiveUser(): void
+    {
+        $modx = new FakeModX();
+        $modx->profiles[12] = 'user@example.com';
+        $user = new modUser($modx);
+        $user->set('id', 12);
+        $user->set('active', 0);
+        $modx->users[12] = $user;
+
+        $this->assertSame(0, sxSubscriberMatch::resolveUserId($modx, 0, 'user@example.com'));
+    }
+
+    public function testResolveUserIdSkipsBlockedProfile(): void
+    {
+        $modx = new FakeModX();
+        $profile = new modUserProfile($modx);
+        $profile->set('internalKey', 12);
+        $profile->set('email', 'user@example.com');
+        $profile->set('blocked', true);
+        $modx->userProfiles[12] = $profile;
+
+        $user = new modUser($modx);
+        $user->set('id', 12);
+        $user->set('active', 1);
+        $modx->users[12] = $user;
+
+        $this->assertSame(0, sxSubscriberMatch::resolveUserId($modx, 0, 'user@example.com'));
+    }
+
+    public function testResolveUserIdPicksFirstEligibleAmongProfiles(): void
+    {
+        $modx = new FakeModX();
+
+        $inactiveProfile = new modUserProfile($modx);
+        $inactiveProfile->set('internalKey', 1);
+        $inactiveProfile->set('email', 'shared@example.com');
+        $inactiveProfile->set('blocked', false);
+        $modx->userProfiles[1] = $inactiveProfile;
+        $inactive = new modUser($modx);
+        $inactive->set('id', 1);
+        $inactive->set('active', 0);
+        $modx->users[1] = $inactive;
+
+        $activeProfile = new modUserProfile($modx);
+        $activeProfile->set('internalKey', 2);
+        $activeProfile->set('email', 'shared@example.com');
+        $activeProfile->set('blocked', false);
+        $modx->userProfiles[2] = $activeProfile;
+        $active = new modUser($modx);
+        $active->set('id', 2);
+        $active->set('active', 1);
+        $modx->users[2] = $active;
+
+        $this->assertSame(2, sxSubscriberMatch::resolveUserId($modx, 0, 'shared@example.com'));
     }
 }

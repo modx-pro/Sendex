@@ -160,6 +160,10 @@ class NewsletterSubscribeTest extends TestCase
     public function testAnonymousSubscribeResolvesExistingUserByEmail()
     {
         $this->modx->profiles[4] = 'member@example.com';
+        $user = new modUser($this->modx);
+        $user->set('id', 4);
+        $user->set('active', 1);
+        $this->modx->users[4] = $user;
 
         $this->assertTrue($this->newsletter->subscribe(0, 'member@example.com'));
         $this->assertCount(1, $this->modx->subscribers);
