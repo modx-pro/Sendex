@@ -44,7 +44,9 @@ if (empty($id) || !$newsletter = $modx->getObject('sxNewsletter', $id)) {
 }
 
 /** @var sxNewsletter $newsletter */
-if (!$newsletter->active && empty($showInactive)) {
+// Code unsubscribe must run even when the page snippet's newsletter is inactive (#163).
+$isCodeUnsubscribeRequest = sxSubscribeAjaxResponse::isCodeUnsubscribeRequest($_REQUEST);
+if (!$newsletter->active && empty($showInactive) && !$isCodeUnsubscribeRequest) {
     return $modx->lexicon('sendex_newsletter_err_disabled');
 }
 
@@ -58,6 +60,13 @@ $placeholders['csrf_token'] = $csrfRequired ? sxSubscribeCsrf::token($modx) : ''
 $newsletterId = (int) $id;
 $handlesRequest = !empty($_REQUEST['sx_action'])
     && sxSubscribeAjaxResponse::matchesRequest($newsletterId, $widgetKey, $_REQUEST);
+if (
+    $handlesRequest
+    && $isCodeUnsubscribeRequest
+    && !sxSubscribeAjaxResponse::claimCodeUnsubscribeHandling()
+) {
+    $handlesRequest = false;
+}
 
 // Restore a previously flashed result from a PRG redirect (non-AJAX GET)
 // so the success/error message survives a browser refresh without
@@ -102,10 +111,9 @@ if ($handlesRequest) {
     $eventSource = $isAjax ? 'ajax' : 'snippet';
     $action = (string) $modx->getOption('sx_action', $_REQUEST, '');
     $method = strtoupper((string) $modx->getOption('REQUEST_METHOD', $_SERVER, 'GET'));
-    $isCodeUnsubscribe = $action === 'unsubscribe' && !empty($_REQUEST['code']);
     $mustValidateCsrf = $csrfRequired
         && in_array($action, array('subscribe', 'unsubscribe'), true)
-        && !$isCodeUnsubscribe;
+        && !$isCodeUnsubscribeRequest;
     if ($mustValidateCsrf && !sxSubscribeCsrf::isValid($modx->getOption('sendex_csrf', $_REQUEST, ''), $modx)) {
         $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_csrf');
         $placeholders['error'] = 1;

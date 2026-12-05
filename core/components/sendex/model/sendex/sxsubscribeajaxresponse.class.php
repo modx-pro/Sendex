@@ -5,6 +5,9 @@
  */
 class sxSubscribeAjaxResponse
 {
+    /** @var bool first page snippet to handle email code-unsubscribe (#163) */
+    private static $codeUnsubscribeHandlerClaimed = false;
+
     /**
      * @param array $scriptProperties
      * @return bool
@@ -74,6 +77,42 @@ class sxSubscribeAjaxResponse
     }
 
     /**
+     * Email link unsubscribe: sx_action=unsubscribe with subscriber code (#163).
+     *
+     * @param array $request
+     * @return bool
+     */
+    public static function isCodeUnsubscribeRequest(array $request)
+    {
+        return isset($request['sx_action'])
+            && (string) $request['sx_action'] === 'unsubscribe'
+            && !empty($request['code']);
+    }
+
+    /**
+     * Ensure only one snippet instance processes a code-unsubscribe per request (#163).
+     *
+     * @return bool true if this caller may handle it
+     */
+    public static function claimCodeUnsubscribeHandling()
+    {
+        if (self::$codeUnsubscribeHandlerClaimed) {
+            return false;
+        }
+        self::$codeUnsubscribeHandlerClaimed = true;
+
+        return true;
+    }
+
+    /**
+     * @return void
+     */
+    public static function resetCodeUnsubscribeHandlingClaim()
+    {
+        self::$codeUnsubscribeHandlerClaimed = false;
+    }
+
+    /**
      * @param int|string $snippetNewsletterId
      * @param string     $widgetKey
      * @param array      $request
@@ -81,7 +120,12 @@ class sxSubscribeAjaxResponse
      */
     public static function matchesRequest($snippetNewsletterId, $widgetKey, array $request)
     {
-        if (!self::matchesNewsletter($snippetNewsletterId, $request)) {
+        // Email unsubscribe links carry the letter's newsletter_id; forCode() owns
+        // resolution, so do not require it to match the page snippet &id= (#163).
+        if (
+            !self::isCodeUnsubscribeRequest($request)
+            && !self::matchesNewsletter($snippetNewsletterId, $request)
+        ) {
             return false;
         }
 

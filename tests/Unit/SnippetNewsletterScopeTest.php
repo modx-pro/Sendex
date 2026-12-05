@@ -7,6 +7,11 @@ require_once dirname(__DIR__, 2)
 
 class SnippetNewsletterScopeTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        sxSubscribeAjaxResponse::resetCodeUnsubscribeHandlingClaim();
+    }
+
     public function testMatchesNewsletterWhenHiddenFieldMissing()
     {
         $this->assertTrue(sxSubscribeAjaxResponse::matchesNewsletter(1, array(
@@ -67,5 +72,57 @@ class SnippetNewsletterScopeTest extends TestCase
 
         $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(5, '', $request));
         $this->assertFalse(sxSubscribeAjaxResponse::matchesRequest(42, '', $request));
+    }
+
+    public function testCodeUnsubscribeIgnoresSnippetNewsletterId()
+    {
+        $request = array(
+            'newsletter_id' => '2',
+            'sx_action' => 'unsubscribe',
+            'code' => 'abc123',
+        );
+
+        $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(1, '', $request));
+        $this->assertFalse(sxSubscribeAjaxResponse::matchesRequest(1, 'widget', $request));
+    }
+
+    public function testFormUnsubscribeWithoutCodeStillRequiresNewsletterMatch()
+    {
+        $request = array(
+            'newsletter_id' => '2',
+            'sx_action' => 'unsubscribe',
+        );
+
+        $this->assertFalse(sxSubscribeAjaxResponse::matchesRequest(1, '', $request));
+        $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(2, '', $request));
+    }
+
+    public function testSnippetBypassesInactiveCheckForCodeUnsubscribe()
+    {
+        $snippet = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+
+        $this->assertStringContainsString(
+            'sxSubscribeAjaxResponse::isCodeUnsubscribeRequest',
+            $snippet
+        );
+        $this->assertStringContainsString(
+            '&& !$isCodeUnsubscribeRequest) {',
+            $snippet
+        );
+        $this->assertStringContainsString(
+            'claimCodeUnsubscribeHandling',
+            $snippet
+        );
+        $this->assertStringContainsString("sendex_newsletter_err_disabled", $snippet);
+    }
+
+    public function testCodeUnsubscribeHandlingClaimedOncePerRequest()
+    {
+        $this->assertTrue(sxSubscribeAjaxResponse::claimCodeUnsubscribeHandling());
+        $this->assertFalse(sxSubscribeAjaxResponse::claimCodeUnsubscribeHandling());
+        sxSubscribeAjaxResponse::resetCodeUnsubscribeHandlingClaim();
+        $this->assertTrue(sxSubscribeAjaxResponse::claimCodeUnsubscribeHandling());
     }
 }

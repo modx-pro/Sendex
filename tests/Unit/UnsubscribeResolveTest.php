@@ -93,5 +93,9 @@ class UnsubscribeResolveTest extends TestCase
 
         $this->assertStringContainsString('sxUnsubscribeResolve::forCode', $snippet);
         $this->assertStringContainsString("case 'unsubscribe':", $snippet);
+        $this->assertStringContainsString(
+            'sxSubscribeAjaxResponse::isCodeUnsubscribeRequest',
+            $snippet
+        );
     }
 }
