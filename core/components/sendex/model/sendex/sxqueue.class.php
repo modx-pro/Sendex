@@ -13,10 +13,9 @@ class sxQueue extends xPDOSimpleObject
 
         $hash = $this->computeHash();
 
-        // If a row with this hash already exists, skip insertion (dedup).
-        // Return true to signal "already present" so callers can distinguish
-        // from an actual save failure.
-        if ($this->isNew() && $this->xpdo->getCount('sxQueue', array('hash' => $hash))) {
+        // Skip insert when a pending duplicate already exists (dedup).
+        // Return true so callers can distinguish "already present" from save failure.
+        if ($this->isNew() && $this->hasPendingDuplicate($hash)) {
             return true;
         }
 
@@ -26,18 +25,49 @@ class sxQueue extends xPDOSimpleObject
     }
 
     /**
+     * Whether a pending row already covers this recipient for the newsletter.
+     *
+     * Checks the current hash and also identity fields so rows created before
+     * the #160 hash change (full header hash) still block re-queue duplicates.
+     *
+     * @param string $hash
+     * @return bool
+     */
+    protected function hasPendingDuplicate($hash)
+    {
+        if ($this->xpdo->getCount('sxQueue', array('hash' => $hash))) {
+            return true;
+        }
+
+        $criteria = array(
+            'newsletter_id' => (int) $this->get('newsletter_id'),
+            'subscriber_id' => (int) $this->get('subscriber_id'),
+        );
+        // Guest/legacy rows with subscriber_id=0 must not collide across emails.
+        if ((int) $this->get('subscriber_id') <= 0) {
+            $criteria['email_to'] = (string) $this->get('email_to');
+        }
+
+        return (bool) $this->xpdo->getCount('sxQueue', $criteria);
+    }
+
+    /**
      * Compute deduplication hash.
-     * Always unique by (newsletter_id, subscriber_id) so that re-queuing
-     * after header/subject changes does not create duplicate pending rows.
+     * Unique by (newsletter_id, subscriber_id); for subscriber_id=0 also email_to
+     * so re-queuing after header/subject changes does not create duplicate pending rows.
      *
      * @return string
      */
     protected function computeHash()
     {
+        $subscriberId = (int) $this->get('subscriber_id');
         $fields = array(
-            'subscriber_id' => $this->subscriber_id,
-            'newsletter_id' => $this->newsletter_id,
+            'subscriber_id' => $subscriberId,
+            'newsletter_id' => (int) $this->get('newsletter_id'),
         );
+        if ($subscriberId <= 0) {
+            $fields['email_to'] = (string) $this->get('email_to');
+        }
 
         return sha1(serialize($fields));
     }

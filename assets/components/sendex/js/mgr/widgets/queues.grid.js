@@ -62,9 +62,11 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
     }
 
     ,confirmCreateQueues: function(combo, newsletter, e) {
+        var name = Ext.util.Format.htmlEncode((newsletter && newsletter.data && newsletter.data.name) || '');
+        var text = _('sendex_queues_add_confirm_text').split('[[+newsletter]]').join(name);
         MODx.msg.confirm({
             title: _('sendex_queues_add_confirm_title')
-            ,text: _('sendex_queues_add_confirm_text', {newsletter: newsletter.data.name})
+            ,text: text
             ,url: Sendex.config.connector_url
             ,params: {
                 action: 'mgr/queue/add'
