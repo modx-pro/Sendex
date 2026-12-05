@@ -37,7 +37,7 @@ $_lang['sendex_newsletter_err_no_queues'] = 'No letters were added to the queue 
 $_lang['sendex_newsletter_queues_added'] = 'Added [[+count]] letter(s) to the queue.';
 $_lang['sendex_newsletter_send'] = 'Send to subscribers';
 $_lang['sendex_newsletter_send_confirm'] = 'Queue all subscribers and send pending emails for this newsletter?';
-$_lang['sendex_newsletter_send_success'] = 'Queued [[+queued]] letter(s), sent [[+sent]].';
+$_lang['sendex_newsletter_send_success'] = 'Queued [[+queued]] letter(s), sent [[+sent]], skipped [[+skipped]].';
 $_lang['sendex_newsletter_err_template'] = 'You must select template.';
 
 $_lang['sendex_newsletters_remove'] = 'Remove newsletters';
@@ -84,6 +84,8 @@ $_lang['sendex_queue_intro'] = 'Here you control the queue distribution. You can
 
 $_lang['sendex_queue_err_nf'] = 'Queues not found.';
 $_lang['sendex_queue_err_ns'] = 'Queues ids not specified.';
+$_lang['sendex_queue_send_success'] = 'Sent [[+sent]] letter(s), skipped [[+skipped]].';
+$_lang['sendex_queue_send_skipped'] = 'Send skipped (already claimed, cancelled by plugin, or recipient ineligible).';
 
 $_lang['sendex_queue_id'] = 'id';
 $_lang['sendex_queue_newsletter_id'] = 'Newsletter id';

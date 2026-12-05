@@ -25,10 +25,23 @@ class sxQueueSendAllProcessor extends sxSendexProcessor
         ));
 
         if ($stats['firstError'] !== null) {
-            return $this->failure($this->escapeHtml($stats['firstError']));
+            return $this->failure($this->escapeHtml($stats['firstError']), array(
+                'sent'    => $stats['sent'],
+                'skipped' => $stats['skipped'],
+                'failed'  => $stats['failed'],
+            ));
         }
 
-        return $this->success();
+        $message = $this->modx->lexicon('sendex_queue_send_success', array(
+            'sent'    => $stats['sent'],
+            'skipped' => $stats['skipped'],
+        ));
+
+        return $this->success($this->escapeHtml($message), array(
+            'sent'    => $stats['sent'],
+            'skipped' => $stats['skipped'],
+            'failed'  => $stats['failed'],
+        ));
     }
 }
 

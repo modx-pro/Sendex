@@ -77,7 +77,37 @@ class QueueSenderTest extends TestCase
 
         $this->assertSame(1, $stats['skipped']);
         $this->assertSame(1, $stats['sent']);
+        $this->assertNull($stats['firstError']);
         $this->assertSame(2, $calls);
+    }
+
+    public function testFlushSkipDoesNotSetFirstErrorWithStopOnError()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+        $this->addQueue(3);
+
+        $calls = 0;
+        $stats = sxQueueSender::flush($this->modx, array(
+            'stopOnError' => true,
+            'sendFn'      => function () use (&$calls) {
+                $calls++;
+                if ($calls === 1) {
+                    return false;
+                }
+                if ($calls === 2) {
+                    return true;
+                }
+
+                return false;
+            },
+        ));
+
+        $this->assertSame(1, $stats['sent']);
+        $this->assertSame(2, $stats['skipped']);
+        $this->assertSame(0, $stats['failed']);
+        $this->assertNull($stats['firstError']);
+        $this->assertSame(3, $calls);
     }
 
     public function testFlushRespectsLimitAndCriteria()
@@ -113,7 +143,8 @@ class QueueSenderTest extends TestCase
 
         $this->assertCount(1, $this->modx->logs);
         $this->assertStringContainsString('queue id 5', $this->modx->logs[0][1]);
-        $this->assertStringContainsString('send skipped or failed', $this->modx->logs[0][1]);
+        $this->assertStringContainsString('sendex_queue_send_skipped', $this->modx->logs[0][1]);
+        $this->assertStringNotContainsString('send skipped or failed', $this->modx->logs[0][1]);
     }
 
     public function testDeliverMailSkipsIneligibleRecipientWithoutRetry()

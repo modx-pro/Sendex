@@ -6,6 +6,26 @@ Sendex.utils.escapeHtmlAttr = function(value) {
         .replace(/>/g, '&gt;');
 };
 
+/**
+ * Show processor success message in mgr status bar (#161).
+ * @param {Object} r MODx Ajax / msg.confirm response
+ */
+Sendex.utils.showSuccessStatus = function(r) {
+    let message = '';
+    if (r && r.message) {
+        message = r.message;
+    } else if (r && r.a && r.a.result && r.a.result.message) {
+        message = r.a.result.message;
+    }
+    if (!message) {
+        return;
+    }
+    MODx.msg.status({
+        title: _('success'),
+        message: message
+    });
+};
+
 Sendex.utils.renderActions = function(value, props, row) {
     var res = [];
     for (var i in row.data.actions) {

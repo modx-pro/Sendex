@@ -72,26 +72,35 @@ class sxQueueSender
                 continue;
             }
 
-            if ($result === false) {
+            // Plugin / claim / ineligible skip: count only, never treat as failure (#161).
+            // firstError is reserved for non-empty string mail errors.
+            if ($result === false || !is_string($result) || $result === '') {
                 $stats['skipped']++;
-            } else {
-                $stats['failed']++;
+                if ($logErrors && method_exists($xpdo, 'log')) {
+                    $skipMessage = method_exists($xpdo, 'lexicon')
+                        ? $xpdo->lexicon('sendex_queue_send_skipped')
+                        : 'sendex_queue_send_skipped';
+                    $xpdo->log(
+                        self::logLevelError(),
+                        '[Sendex] queue id ' . $queue->get('id') . ': ' . $skipMessage
+                    );
+                }
+                continue;
             }
 
-            $message = is_string($result) ? $result : 'send skipped or failed';
+            $stats['failed']++;
             if ($stats['firstError'] === null) {
-                $stats['firstError'] = $message;
+                $stats['firstError'] = $result;
             }
 
             if ($logErrors && method_exists($xpdo, 'log')) {
                 $xpdo->log(
                     self::logLevelError(),
-                    '[Sendex] queue id ' . $queue->get('id') . ': ' . $message
+                    '[Sendex] queue id ' . $queue->get('id') . ': ' . $result
                 );
             }
 
-            // Plugin skip (false) must not abort the batch; only mail errors do.
-            if ($stopOnError && is_string($result)) {
+            if ($stopOnError) {
                 break;
             }
         }

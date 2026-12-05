@@ -37,7 +37,7 @@ $_lang['sendex_newsletter_err_no_queues'] = 'В очередь не добавл
 $_lang['sendex_newsletter_queues_added'] = 'В очередь добавлено писем: [[+count]].';
 $_lang['sendex_newsletter_send'] = 'Отправить подписчикам';
 $_lang['sendex_newsletter_send_confirm'] = 'Поставить всех подписчиков в очередь и отправить ожидающие письма?';
-$_lang['sendex_newsletter_send_success'] = 'В очередь: [[+queued]], отправлено: [[+sent]].';
+$_lang['sendex_newsletter_send_success'] = 'В очередь: [[+queued]], отправлено: [[+sent]], пропущено: [[+skipped]].';
 $_lang['sendex_newsletter_err_template'] = 'Вы должны выбрать шаблон.';
 
 $_lang['sendex_newsletters_remove'] = 'Удалить подписки';
@@ -85,6 +85,8 @@ $_lang['sendex_queue_intro'] = 'Здесь вы управляете очере�
 
 $_lang['sendex_queue_err_nf'] = 'Письмо не найдено.';
 $_lang['sendex_queue_err_ns'] = 'Не указаны идентификаторы писем.';
+$_lang['sendex_queue_send_success'] = 'Отправлено: [[+sent]], пропущено: [[+skipped]].';
+$_lang['sendex_queue_send_skipped'] = 'Отправка пропущена (уже захвачено, отменено плагином или получатель недоступен).';
 
 $_lang['sendex_queue_id'] = 'id';
 $_lang['sendex_queue_newsletter_id'] = 'id подписки';

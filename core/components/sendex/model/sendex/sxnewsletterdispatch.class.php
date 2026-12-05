@@ -45,8 +45,9 @@ class sxNewsletterDispatch
         return array(
             'success'  => true,
             'message'  => $xpdo->lexicon('sendex_newsletter_send_success', array(
-                'queued' => $queued,
-                'sent'   => $stats['sent'],
+                'queued'  => $queued,
+                'sent'    => $stats['sent'],
+                'skipped' => $stats['skipped'],
             )),
             'queued'   => $queued,
             'sent'     => $stats['sent'],
