@@ -14,11 +14,25 @@ class FakeCacheManager
     /** @var array<int,array{0:string,1:array}> */
     public $deletes = array();
 
+    /** @var array<int,array> */
+    public $refreshes = array();
+
     /** @var bool */
     public $deleteResult = true;
 
     /** @var bool */
     public $throwOnDelete = false;
+
+    /**
+     * @param array $options
+     * @return bool
+     */
+    public function refresh(array $options = array())
+    {
+        $this->refreshes[] = $options;
+
+        return true;
+    }
 
     /**
      * @param string $key

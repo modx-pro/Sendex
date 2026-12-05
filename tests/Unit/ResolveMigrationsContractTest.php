@@ -34,6 +34,22 @@ class ResolveMigrationsContractTest extends TestCase
         $this->assertSame(3, count($matches[0]));
     }
 
+    public function testResolverUpgradesStockChunksBeforeCsrfFlip()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/_build/resolvers/resolve.migrations.php'
+        );
+
+        $this->assertStringContainsString('sxstockchunkupgrade.class.php', $source);
+        $this->assertStringContainsString('sxStockChunkUpgrade::run($modx, $componentPath)', $source);
+
+        $chunkPos = strpos($source, 'sxStockChunkUpgrade::run');
+        $csrfPos = strpos($source, "getObject('modSystemSetting', array('key' => 'sendex_csrf_protect'))");
+        $this->assertNotFalse($chunkPos);
+        $this->assertNotFalse($csrfPos);
+        $this->assertLessThan($csrfPos, $chunkPos);
+    }
+
     /**
      * @runInSeparateProcess
      * @preserveGlobalState disabled

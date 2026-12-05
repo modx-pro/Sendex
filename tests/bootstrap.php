@@ -8,6 +8,7 @@ require_once __DIR__ . '/Stubs/FakeQuery.php';
 require_once __DIR__ . '/Stubs/modUserProfile.php';
 require_once __DIR__ . '/Stubs/modUser.php';
 require_once __DIR__ . '/Stubs/modTemplate.php';
+require_once __DIR__ . '/Stubs/modChunk.php';
 require_once __DIR__ . '/Stubs/modParser.php';
 require_once __DIR__ . '/Stubs/FakeRegister.php';
 require_once __DIR__ . '/Stubs/FakeRegistry.php';
