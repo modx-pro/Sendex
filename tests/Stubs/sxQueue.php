@@ -71,6 +71,14 @@ class sxQueue extends xPDOSimpleObject
     }
 
     /**
+     * @return bool
+     */
+    public function isNew(): bool
+    {
+        return !$this->get('id');
+    }
+
+    /**
      * @return true|false|string
      */
     public function send()

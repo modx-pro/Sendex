@@ -62,7 +62,6 @@ class sxNewsletterQueueBuilder
         }
 
         $newsletterId = (int) $newsletter->id;
-        $before = (int) $xpdo->getCount('sxQueue', array('newsletter_id' => $newsletterId));
         $subject = !empty($newsletter->email_subject) ? $newsletter->email_subject : 'No subject';
         $headers = sxNewsletterMailer::resolveHeaders($newsletter, $xpdo);
 
@@ -75,6 +74,7 @@ class sxNewsletterQueueBuilder
         }
         $userContexts = sxNewsletterQueueUsers::loadContexts($xpdo, $userIds);
 
+        $created = 0;
         /** @var sxSubscriber $subscriber */
         foreach ($subscribers as $subscriber) {
             $userId = (int) $subscriber->get('user_id');
@@ -98,10 +98,12 @@ class sxNewsletterQueueBuilder
                 'email_from_name' => $headers['email_from_name'],
                 'email_reply'     => $headers['email_reply'],
             ));
-            $queue->save();
+            // Count only if the row was actually inserted (not a duplicate)
+            if ($queue->save() && !$queue->isNew()) {
+                $created++;
+            }
         }
 
-        $created = (int) $xpdo->getCount('sxQueue', array('newsletter_id' => $newsletterId)) - $before;
         if ($created <= 0) {
             return $xpdo->lexicon('sendex_newsletter_err_no_queues');
         }

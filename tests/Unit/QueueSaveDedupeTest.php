@@ -89,6 +89,114 @@ class QueueSaveDedupeTest extends TestCase
         $this->assertNotEmpty($row['hash']);
     }
 
+    public function testHeaderChangeStillDedupesPendingSubscriber()
+    {
+        $modx = new FakeModX();
+        $modx->storageRows = array();
+
+        $existing = $this->makeQueue($modx, $this->queueFields(array(
+            'id'            => 1,
+            'email_subject' => 'Old subject',
+            'email_from'    => 'old@example.com',
+        )));
+        $existingHash = $this->hashFor($existing);
+        $modx->storageRows[1] = $existing->toArray() + array('hash' => $existingHash, 'id' => 1);
+        $modx->queues[] = $this->stubForCount($modx, $modx->storageRows[1]);
+
+        $duplicate = $this->makeQueue($modx, $this->queueFields(array(
+            'email_subject' => 'New subject',
+            'email_from'    => 'new@example.com',
+        )));
+        $duplicate->_new = true;
+
+        $result = $duplicate->save();
+
+        $this->assertTrue($result);
+        $this->assertCount(1, $modx->storageRows);
+    }
+
+    public function testLegacyHashStillBlocksRequeueByIdentity()
+    {
+        $modx = new FakeModX();
+        $modx->storageRows = array();
+
+        $legacyHash = sha1(serialize(array(
+            'subscriber_id'   => 2,
+            'newsletter_id'   => 1,
+            'email_to'        => 'user@example.com',
+            'email_subject'   => 'Subj',
+            'email_from'      => 'from@example.com',
+            'email_from_name' => 'From',
+            'email_reply'     => 'reply@example.com',
+        )));
+        $modx->storageRows[1] = $this->queueFields(array('id' => 1, 'hash' => $legacyHash));
+        $modx->queues[] = $this->stubForCount($modx, $modx->storageRows[1]);
+
+        $duplicate = $this->makeQueue($modx, $this->queueFields(array(
+            'email_subject' => 'Changed after #160',
+        )));
+        $duplicate->_new = true;
+
+        $result = $duplicate->save();
+
+        $this->assertTrue($result);
+        $this->assertCount(1, $modx->storageRows);
+    }
+
+    public function testGuestSubscriberIdZeroDoesNotCollideAcrossEmails()
+    {
+        $modx = new FakeModX();
+        $modx->storageRows = array();
+
+        $first = $this->makeQueue($modx, $this->queueFields(array(
+            'id'            => 1,
+            'subscriber_id' => 0,
+            'email_to'      => 'one@example.com',
+        )));
+        $firstHash = $this->hashFor($first);
+        $modx->storageRows[1] = $first->toArray() + array('hash' => $firstHash, 'id' => 1);
+        $modx->queues[] = $this->stubForCount($modx, $modx->storageRows[1]);
+
+        $second = $this->makeQueue($modx, $this->queueFields(array(
+            'subscriber_id' => 0,
+            'email_to'      => 'two@example.com',
+        )));
+        $second->_new = true;
+
+        $result = $second->save();
+
+        $this->assertTrue($result);
+        $this->assertCount(2, $modx->storageRows);
+    }
+
+    public function testGuestSubscriberIdZeroDedupesSameEmail()
+    {
+        $modx = new FakeModX();
+        $modx->storageRows = array();
+
+        $existing = $this->makeQueue($modx, $this->queueFields(array(
+            'id'            => 1,
+            'subscriber_id' => 0,
+            'email_to'      => 'guest@example.com',
+            'email_subject' => 'Old',
+        )));
+        $existingHash = $this->hashFor($existing);
+        $modx->storageRows[1] = $existing->toArray() + array('hash' => $existingHash, 'id' => 1);
+        $modx->queues[] = $this->stubForCount($modx, $modx->storageRows[1]);
+
+        $duplicate = $this->makeQueue($modx, $this->queueFields(array(
+            'subscriber_id' => 0,
+            'email_to'      => 'guest@example.com',
+            'email_subject' => 'New',
+        )));
+        $duplicate->_new = true;
+
+        $result = $duplicate->save();
+
+        $this->assertTrue($result);
+        $this->assertCount(1, $modx->storageRows);
+    }
+
     public function testDeliverSendFailurePersistsClaimReleaseInStorage()
     {
         $modx = new FakeModX();
@@ -161,16 +269,16 @@ class QueueSaveDedupeTest extends TestCase
      */
     private function hashFor($queue)
     {
-        return sha1(serialize(array(
-            'subscriber_id'   => $queue->get('subscriber_id'),
-            'newsletter_id'   => $queue->get('newsletter_id'),
-            'email_to'        => $queue->get('email_to'),
-            'email_subject'   => $queue->get('email_subject'),
-            'email_body'      => $queue->get('email_body'),
-            'email_from'      => $queue->get('email_from'),
-            'email_from_name' => $queue->get('email_from_name'),
-            'email_reply'     => $queue->get('email_reply'),
-        )));
+        $subscriberId = (int) $queue->get('subscriber_id');
+        $fields = array(
+            'subscriber_id' => $subscriberId,
+            'newsletter_id' => (int) $queue->get('newsletter_id'),
+        );
+        if ($subscriberId <= 0) {
+            $fields['email_to'] = (string) $queue->get('email_to');
+        }
+
+        return sha1(serialize($fields));
     }
 
     /**

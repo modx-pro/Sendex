@@ -98,7 +98,6 @@ $_lang['sendex_queue_email_from_name'] = 'Отправитель';
 $_lang['sendex_queue_email_reply'] = 'Ответить';
 
 $_lang['sendex_queue_update'] = 'Изменить письмо';
-$_lang['sendex_queue_send'] = 'Отправить письмо';
 $_lang['sendex_queues_send'] = 'Отправить письма';
 $_lang['sendex_queues_send_confirm'] = 'Вы действительно хотите отправить эти письма?';
 $_lang['sendex_queues_remove'] = 'Удалить письма';
@@ -107,6 +106,8 @@ $_lang['sendex_queues_send_all'] = 'Отправить все письма';
 $_lang['sendex_queues_send_all_confirm'] = 'Вы действительно хотите отправить все письма?';
 $_lang['sendex_queues_remove_all'] = 'Удалить все письма';
 $_lang['sendex_queues_remove_all_confirm'] = 'Вы действительно хотите удалить все письма?';
+$_lang['sendex_queues_add_confirm_title'] = 'Добавить в очередь';
+$_lang['sendex_queues_add_confirm_text'] = 'Добавить всех подписчиков рассылки "[[+newsletter]]" в очередь писем?';
 
 $_lang['sendex_err_auth_req'] = 'Вы должны быть авторизованы для работы с подписками.';
 
