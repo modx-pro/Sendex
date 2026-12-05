@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- [#156] Queue email bodies no longer inherit `user.*` / `profile.*` placeholders from the previous recipient during one flush; those placeholders are cleared before and after each render. `[[+user.*]]` is now limited to safe `modUser` fields (`id`, `username`, `active`, `primary_group`, `createdon`), so `password`, `salt`, and `hash_class` can no longer reach email templates. The demo template no longer advertises the removed fields.
 - [#155] Guest email is validated with `FILTER_VALIDATE_EMAIL` in the snippet, subscribe, confirm, and group paths; manager grids, combo templates, and manager error messages HTML-encode user-controlled values, closing stored XSS via guest email. `FILTER_VALIDATE_EMAIL` is stricter than the previous regex: addresses it rejects (including internationalized domains) are now refused, so use punycode for IDN emails.
 
 ## [2.0.2-pl] - 2026-12-03
