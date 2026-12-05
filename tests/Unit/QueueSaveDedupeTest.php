@@ -89,6 +89,40 @@ class QueueSaveDedupeTest extends TestCase
         $this->assertNotEmpty($row['hash']);
     }
 
+    public function testDeliverSendFailurePersistsClaimReleaseInStorage()
+    {
+        $modx = new FakeModX();
+        $modx->connect();
+        $modx->storageRows = array();
+
+        $queue = $this->makeQueue($modx, $this->queueFields(array(
+            'id'         => 7,
+            'claimed_at' => null,
+            'expires_at' => null,
+            'attempts'   => 0,
+        )));
+        $queue->_new = false;
+        $hash = $this->hashFor($queue);
+        $queue->set('hash', $hash);
+        $modx->queues[] = $queue;
+
+        // DB/storage already contains a claimed row (as after atomic SQL claim).
+        $modx->storageRows[7] = array_merge($queue->toArray(), array(
+            'claimed_at' => '2026-01-01 00:00:00',
+            'expires_at' => '2026-01-01 00:15:00',
+            'attempts'   => 1,
+        ));
+
+        // Deliver claims via SQL (mutates object, not storageRows), fails, then releases via save().
+        $result = sxQueueDeliver::send($queue, function () {
+            return 'SMTP down';
+        });
+
+        $this->assertSame('SMTP down', $result);
+        $this->assertNull($modx->storageRows[7]['claimed_at']);
+        $this->assertNull($modx->storageRows[7]['expires_at']);
+    }
+
     /**
      * @param FakeModX $modx
      * @param array $fields
