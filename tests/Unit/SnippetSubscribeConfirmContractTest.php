@@ -16,7 +16,7 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString('sxSubscribeCsrf::isValid', $source);
         $this->assertStringContainsString('sxSubscribeCsrf::token($modx)', $source);
         $this->assertStringContainsString("array('subscribe', 'unsubscribe')", $source);
-        $this->assertStringContainsString('$isCodeUnsubscribe', $source);
+        $this->assertStringContainsString('$isCodeUnsubscribeRequest', $source);
         $this->assertStringNotContainsString("&& \$method === 'POST'", $source);
         $this->assertStringContainsString('subscribeGuest(', $source);
         $this->assertStringNotContainsString('->checkEmail(', $source);
@@ -33,7 +33,7 @@ class SnippetSubscribeConfirmContractTest extends TestCase
 
         $this->assertStringContainsString('$mustValidateCsrf = $csrfRequired', $source);
         $this->assertStringContainsString("array('subscribe', 'unsubscribe')", $source);
-        $this->assertStringContainsString('!$isCodeUnsubscribe', $source);
+        $this->assertStringContainsString('!$isCodeUnsubscribeRequest', $source);
         $this->assertStringContainsString("!sxSubscribeCsrf::isValid(\$modx->getOption('sendex_csrf', \$_REQUEST, ''), \$modx)", $source);
         $this->assertStringContainsString("sendex_subscribe_err_csrf", $source);
     }
@@ -78,8 +78,11 @@ class SnippetSubscribeConfirmContractTest extends TestCase
             dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
         );
 
-        $this->assertStringContainsString("\$isCodeUnsubscribe = \$action === 'unsubscribe' && !empty(\$_REQUEST['code']);", $source);
-        $this->assertStringContainsString("&& !\$isCodeUnsubscribe;", $source);
+        $this->assertStringContainsString(
+            'sxSubscribeAjaxResponse::isCodeUnsubscribeRequest',
+            $source
+        );
+        $this->assertStringContainsString('&& !$isCodeUnsubscribeRequest;', $source);
     }
 
     public function testGuestEmailExtractionFormulaDoesNotCorruptPlusOrEncodedInput()
