@@ -40,11 +40,13 @@ class MgrGridSelectionContractTest extends TestCase
         $this->assertStringNotContainsString('Sendex.utils.requestcomplete', $source);
 
         // confirmWithSelection must arm mask only after Yes via confirmAjax (#162).
-        if (!preg_match(
-            '/confirmWithSelection:\s*function\s*\([^)]*\)\s*\{(.*?)\}(?=\s*,\s*ajaxWithSelection)/s',
-            $source,
-            $match
-        )) {
+        if (
+            !preg_match(
+                '/confirmWithSelection:\s*function\s*\([^)]*\)\s*\{(.*?)\}(?=\s*,\s*ajaxWithSelection)/s',
+                $source,
+                $match
+            )
+        ) {
             $this->fail('confirmWithSelection body not found');
         }
         $this->assertStringContainsString('confirmAjax', $match[1]);
