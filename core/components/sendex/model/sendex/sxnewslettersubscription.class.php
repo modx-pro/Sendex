@@ -4,25 +4,19 @@ require_once dirname(__FILE__) . '/sxsubscriberegistry.class.php';
 require_once dirname(__FILE__) . '/sxsubscribermatch.class.php';
 require_once dirname(__FILE__) . '/sxsendexevent.class.php';
 
-/**
- * Subscribe / unsubscribe / confirm flows for one newsletter.
- */
+/** Subscribe / unsubscribe / confirm flows for one newsletter. */
 class sxNewsletterSubscription
 {
     /** @var sxNewsletter */
     protected $newsletter;
 
-    /**
-     * @param sxNewsletter $newsletter
-     */
+    /** @param sxNewsletter $newsletter */
     public function __construct(sxNewsletter $newsletter)
     {
         $this->newsletter = $newsletter;
     }
 
-    /**
-     * @return sxNewsletter
-     */
+    /** @return sxNewsletter */
     public function newsletter()
     {
         return $this->newsletter;
@@ -240,8 +234,12 @@ class sxNewsletterSubscription
             return $before;
         }
 
+        $subscriberId = (int) $subscriber->get('id');
         if (!$subscriber->remove()) {
             return false;
+        }
+        if ($subscriberId > 0) {
+            $xpdo->removeCollection('sxQueue', array('subscriber_id' => $subscriberId));
         }
 
         sxSendexEvent::invoke($xpdo, 'sxOnUnsubscribe', $params);
@@ -249,10 +247,7 @@ class sxNewsletterSubscription
         return true;
     }
 
-    /**
-     * @param string $source
-     * @return string
-     */
+    /** @param string $source @return string */
     public static function normalizeSource($source)
     {
         $source = strtolower(trim((string) $source));
@@ -264,11 +259,7 @@ class sxNewsletterSubscription
         return $source;
     }
 
-    /**
-     * @param sxSubscriber $subscriber
-     * @param int $userId
-     * @param string $email
-     */
+    /** @param sxSubscriber $subscriber @param int $userId @param string $email */
     protected function attachUserToSubscriber($subscriber, $userId, $email)
     {
         $userId = (int) $userId;

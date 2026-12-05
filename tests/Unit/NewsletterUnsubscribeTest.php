@@ -116,4 +116,50 @@ class NewsletterUnsubscribeTest extends TestCase
         $this->assertCount(1, $this->modx->invoked);
         $this->assertSame('sxOnBeforeUnsubscribe', $this->modx->invoked[0][0]);
     }
+
+    public function testUnsubscribePurgesPendingQueueRowsForSubscriber()
+    {
+        $this->addSubscriber(array(
+            'id'            => 7,
+            'newsletter_id' => 10,
+            'user_id'       => 0,
+            'email'         => 'gone@example.com',
+            'code'          => 'purge-me',
+        ));
+
+        $keep = new sxQueue($this->modx);
+        $keep->fromArray(array(
+            'id'            => 1,
+            'newsletter_id' => 10,
+            'subscriber_id' => 99,
+            'email_to'      => 'other@example.com',
+            'email_body'    => '',
+        ));
+        $this->modx->queues[] = $keep;
+
+        $dropA = new sxQueue($this->modx);
+        $dropA->fromArray(array(
+            'id'            => 2,
+            'newsletter_id' => 10,
+            'subscriber_id' => 7,
+            'email_to'      => 'gone@example.com',
+            'email_body'    => '',
+        ));
+        $this->modx->queues[] = $dropA;
+
+        $dropB = new sxQueue($this->modx);
+        $dropB->fromArray(array(
+            'id'            => 3,
+            'newsletter_id' => 10,
+            'subscriber_id' => 7,
+            'email_to'      => 'gone@example.com',
+            'email_body'    => '',
+        ));
+        $this->modx->queues[] = $dropB;
+
+        $this->assertTrue($this->newsletter->unSubscribe('purge-me'));
+        $this->assertCount(0, $this->modx->subscribers);
+        $this->assertCount(1, $this->modx->queues);
+        $this->assertSame(99, (int) $this->modx->queues[0]->get('subscriber_id'));
+    }
 }

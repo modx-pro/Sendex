@@ -100,6 +100,18 @@ class QueueSendProcessorTest extends TestCase
      */
     private function addQueue($id)
     {
+        if ($this->modx->getObject('sxSubscriber', 1) === null) {
+            $subscriber = new sxSubscriber($this->modx);
+            $subscriber->fromArray(array(
+                'id'            => 1,
+                'newsletter_id' => 1,
+                'user_id'       => 0,
+                'email'         => 'user@example.com',
+                'code'          => 'alive',
+            ));
+            $this->modx->subscribers[] = $subscriber;
+        }
+
         $queue = new sxQueue($this->modx);
         $queue->fromArray(array(
             'id'              => $id,

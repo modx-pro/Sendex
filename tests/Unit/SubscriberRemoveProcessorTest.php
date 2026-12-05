@@ -122,6 +122,35 @@ class SubscriberRemoveProcessorTest extends TestCase
         $this->assertSame(array(), $this->modx->invoked);
     }
 
+    public function testOrphanRemovePurgesPendingQueueRows()
+    {
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 2,
+            'newsletter_id' => 99,
+            'user_id'       => 0,
+            'email'         => 'orphan@example.com',
+            'code'          => 'orphan',
+        ));
+        $this->modx->subscribers[] = $subscriber;
+
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id'            => 5,
+            'newsletter_id' => 99,
+            'subscriber_id' => 2,
+            'email_to'      => 'orphan@example.com',
+            'email_body'    => '',
+        ));
+        $this->modx->queues[] = $queue;
+
+        $this->processor->properties = array('ids' => '2');
+        $result = $this->processor->process();
+        $this->assertTrue($result['success']);
+        $this->assertCount(0, $this->modx->subscribers);
+        $this->assertCount(0, $this->modx->queues);
+    }
+
     public function testOrphanRemoveFailure()
     {
         $subscriber = new sxSubscriber($this->modx);

@@ -190,11 +190,12 @@ class sxQueueBodyRenderer
         if ($subscriberId > 0) {
             /** @var sxSubscriber|null $subscriber */
             $subscriber = $xpdo->getObject('sxSubscriber', $subscriberId);
-            if ($subscriber) {
-                return $subscriber;
-            }
+
+            // Missing row: do not invent a guest (would resend after unsubscribe, #157).
+            return $subscriber ? $subscriber : null;
         }
 
+        // Legacy compact/guest rows store subscriber_id = 0 and only email_to.
         $email = trim((string) self::field($queue, 'email_to'));
         if ($email === '') {
             return null;
@@ -209,6 +210,23 @@ class sxQueueBodyRenderer
         ), '', true, true);
 
         return $guest;
+    }
+
+    /**
+     * True when the queue points at a subscriber_id that no longer exists (#157).
+     *
+     * @param object $xpdo
+     * @param object $queue sxQueue-like
+     * @return bool
+     */
+    public static function isMissingSubscriber($xpdo, $queue)
+    {
+        $subscriberId = (int) self::field($queue, 'subscriber_id');
+        if ($subscriberId <= 0) {
+            return false;
+        }
+
+        return !$xpdo->getObject('sxSubscriber', $subscriberId);
     }
 
     /**
