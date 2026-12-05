@@ -40,7 +40,7 @@ class sxSubscriberRemoveProcessor extends sxSendexProcessor
         }
 
         return !empty($errors)
-            ? $this->failure(implode('<br/>', $errors))
+            ? $this->failureWithEscapedLines($errors)
             : $this->success();
     }
 }

@@ -25,6 +25,21 @@ class sxSubscriberMatch
     }
 
     /**
+     * Whether the value is a syntactically valid email address.
+     *
+     * Trims surrounding whitespace before validation.
+     *
+     * @param mixed $email
+     * @return bool
+     */
+    public static function isValidEmail($email)
+    {
+        $email = self::normalizeEmail($email);
+
+        return $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
+    }
+
+    /**
      * Whether a subscriber row matches the identity (OR when both set).
      *
      * @param int $newsletterId

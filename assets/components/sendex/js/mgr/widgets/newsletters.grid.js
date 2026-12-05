@@ -16,14 +16,14 @@ Sendex.grid.Newsletters = function(config) {
         ,sm: this.sm
         ,columns: [
             {header: _('sendex_newsletter_id'), sortable: true, dataIndex: 'id',width: 50}
-            ,{header: _('sendex_newsletter_name'), sortable: true, dataIndex: 'name',width: 100}
+            ,{header: _('sendex_newsletter_name'), sortable: true, dataIndex: 'name',width: 100,renderer: Ext.util.Format.htmlEncode}
             //,{header: _('sendex_newsletter_active'), sortable: true, dataIndex: 'active',width: 75,renderer: this._renderBoolean}
             ,{header: _('sendex_newsletter_template'), sortable: true, dataIndex: 'template',width: 75,renderer: this._renderTemplate}
             ,{header: _('sendex_subscribers'), sortable: true, dataIndex: 'subscribers',width: 75}
-            ,{header: _('sendex_newsletter_email_subject'), sortable: true, dataIndex: 'email_subject',width: 100}
-            ,{header: _('sendex_newsletter_email_from'), sortable: true, dataIndex: 'email_from',width: 100}
-            ,{header: _('sendex_newsletter_email_from_name'), sortable: true, dataIndex: 'email_from_name',width: 100, hidden: true}
-            ,{header: _('sendex_newsletter_email_reply'), sortable: true, dataIndex: 'email_reply',width: 100, hidden: true}
+            ,{header: _('sendex_newsletter_email_subject'), sortable: true, dataIndex: 'email_subject',width: 100,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_newsletter_email_from'), sortable: true, dataIndex: 'email_from',width: 100,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_newsletter_email_from_name'), sortable: true, dataIndex: 'email_from_name',width: 100, hidden: true,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_newsletter_email_reply'), sortable: true, dataIndex: 'email_reply',width: 100, hidden: true,renderer: Ext.util.Format.htmlEncode}
             ,{header: _('sendex_newsletter_image'), dataIndex: 'image',width: 75,renderer: this._renderImage, id: 'image'}
             ,{header: '', dataIndex: 'actions',width: 75,renderer: Sendex.utils.renderActions, id: 'actions'}
         ]
@@ -377,9 +377,9 @@ Sendex.grid.NewsletterSubscribers = function(config) {
         ,sm: this.sm
         ,columns: [
             {header: _('sendex_subscriber_id'), sortable: true, dataIndex: 'id',width: 50}
-            ,{header: _('sendex_subscriber_username'), sortable: true, dataIndex: 'username',width: 100}
-            ,{header: _('sendex_subscriber_fullname'), sortable: true, dataIndex: 'fullname',width: 100}
-            ,{header: _('sendex_subscriber_email'), sortable: true, dataIndex: 'email',width: 100}
+            ,{header: _('sendex_subscriber_username'), sortable: true, dataIndex: 'username',width: 100,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_subscriber_fullname'), sortable: true, dataIndex: 'fullname',width: 100,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_subscriber_email'), sortable: true, dataIndex: 'email',width: 100,renderer: Ext.util.Format.htmlEncode}
             ,{header: '', dataIndex: 'actions',width: 50,renderer: Sendex.utils.renderActions, id: 'actions'}
         ]
         ,tbar: [{

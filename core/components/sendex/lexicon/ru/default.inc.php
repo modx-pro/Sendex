@@ -64,7 +64,7 @@ $_lang['sendex_subscribers_err_ns'] = 'Подписчики не указаны.
 $_lang['sendex_selection_err_ns'] = 'Выберите хотя бы одну строку.';
 $_lang['sendex_subscriber_err_remove'] = 'Ошибка при удалении подписчика.';
 $_lang['sendex_subscriber_err_save'] = 'Ошибка при сохранении подписчика.';
-$_lang['sendex_subscriber_err_email'] = 'Не указан email пописчика.';
+$_lang['sendex_subscriber_err_email'] = 'Email подписчика не указан или некорректен.';
 $_lang['sendex_subscriber_err_group'] = 'Вы должны указать группу для добавления подписчиков.';
 
 $_lang['sendex_subscriber_id'] = 'id';

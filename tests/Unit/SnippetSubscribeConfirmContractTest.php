@@ -50,6 +50,27 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString("\$placeholders['error'] = 1;", $source);
     }
 
+    public function testSnippetValidatesGuestEmailBeforeRateLimit()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+
+        $validatePos = strpos($source, 'sxSubscriberMatch::isValidEmail($email)');
+        $this->assertNotFalse($validatePos);
+        $this->assertLessThan(
+            strpos($source, 'sxSubscribeRegistry::isConfirmRateLimited'),
+            $validatePos,
+            'Guest email must be validated before the confirm rate-limit registry read'
+        );
+        $this->assertMatchesRegularExpression(
+            '/\$isConfirmRateLimited = \$requireConfirm\s*'
+            . '&& sxSubscriberMatch::isValidEmail\(\$email\)\s*'
+            . '&& sxSubscribeRegistry::isConfirmRateLimited/',
+            $source
+        );
+    }
+
     public function testSnippetExemptsCodeUnsubscribeFromCsrf()
     {
         $source = file_get_contents(

@@ -20,6 +20,7 @@ require_once $corePath . 'model/sendex/sxsubscribeconfirm.class.php';
 require_once $corePath . 'model/sendex/sxsubscribeajaxresponse.class.php';
 require_once $corePath . 'model/sendex/sxsubscribecsrf.class.php';
 require_once $corePath . 'model/sendex/sxsubscriberegistry.class.php';
+require_once $corePath . 'model/sendex/sxsubscribermatch.class.php';
 
 $tplSubscribeAuth = $modx->getOption('tplSubscribeAuth', $scriptProperties, 'tpl.Sendex.subscribe.auth');
 $tplSubscribeGuest = $modx->getOption('tplSubscribeGuest', $scriptProperties, 'tpl.Sendex.subscribe.guest');
@@ -127,6 +128,7 @@ if ($handlesRequest) {
                 } elseif (!empty($_REQUEST['email'])) {
                     $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
                     $isConfirmRateLimited = $requireConfirm
+                        && sxSubscriberMatch::isValidEmail($email)
                         && sxSubscribeRegistry::isConfirmRateLimited($modx, $email, $confirmRateLimit);
                     if ($isConfirmRateLimited) {
                         $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');

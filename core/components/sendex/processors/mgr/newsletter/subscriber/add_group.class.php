@@ -35,7 +35,7 @@ class sxSubscriberAddGroupProcessor extends sxSendexProcessor
 
         return $result === true
             ? $this->success()
-            : $this->failure(implode('<br/>', $result));
+            : $this->failureWithEscapedLines((array) $result);
     }
 }
 

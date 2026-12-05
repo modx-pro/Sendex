@@ -24,7 +24,7 @@ Sendex.combo.User = function(config) {
         ,tpl: new Ext.XTemplate(
             '<tpl for=".">\
                 <div class="x-combo-list-item">\
-                    <sup>({id})</sup> <strong>{username}</strong><br/>{fullname}\
+                    <sup>({id})</sup> <strong>{username:htmlEncode}</strong><br/>{fullname:htmlEncode}\
                 </div>\
             </tpl>'
             ,{compiled: true}
@@ -63,7 +63,7 @@ Sendex.combo.UserGroup = function(config) {
             '<tpl for=".">\
                 <div class="x-combo-list-item">\
                     <tpl if="id"><sup>({id})</sup></tpl>\
-                    <strong>{name}</strong><br/>{description}\
+                    <strong>{name:htmlEncode}</strong><br/>{description:htmlEncode}\
                 </div>\
             </tpl>'
             ,{compiled: true}
@@ -97,7 +97,7 @@ Sendex.combo.Newsletter = function(config) {
         ,tpl: new Ext.XTemplate(
             '<tpl for=".">\
                 <div class="x-combo-list-item">\
-                    <sup>({id})</sup> <strong>{name}</strong><br/>{description}\
+                    <sup>({id})</sup> <strong>{name:htmlEncode}</strong><br/>{description:htmlEncode}\
                 </div>\
             </tpl>'
             ,{compiled: true}

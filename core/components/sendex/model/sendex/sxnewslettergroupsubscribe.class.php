@@ -110,7 +110,7 @@ class sxNewsletterGroupSubscribe
             $email = sxSubscriberMatch::normalizeEmail($member['email']);
             $username = (string) $member['username'];
 
-            if ($email === '' || !preg_match('/.+@.+\..+/i', $email)) {
+            if (!sxSubscriberMatch::isValidEmail($email)) {
                 $errors[] = $username . ': ' . $xpdo->lexicon('sendex_subscriber_err_email');
                 continue;
             }
