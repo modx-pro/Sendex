@@ -20,6 +20,9 @@ class FakeQuery
     /** @var string|null */
     public $groupby;
 
+    /** @var array<int,array{0:string,1:string}> */
+    public $sortby = array();
+
     /**
      * @param string $class
      * @param array|null $criteria
@@ -45,12 +48,18 @@ class FakeQuery
     }
 
     /**
-     * @param array $criteria
+     * @param array|string $criteria
      *
      * @return self
      */
     public function where($criteria)
     {
+        if (is_string($criteria)) {
+            $this->where[] = $criteria;
+
+            return $this;
+        }
+
         foreach ($criteria as $key => $value) {
             if (is_int($key)) {
                 $this->where[] = $value;
@@ -96,6 +105,19 @@ class FakeQuery
     public function groupby($expression)
     {
         $this->groupby = $expression;
+
+        return $this;
+    }
+
+    /**
+     * @param string $field
+     * @param string $direction
+     *
+     * @return self
+     */
+    public function sortby($field, $direction = 'ASC')
+    {
+        $this->sortby[] = array((string) $field, strtoupper((string) $direction));
 
         return $this;
     }

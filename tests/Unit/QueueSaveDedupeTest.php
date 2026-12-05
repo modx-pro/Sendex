@@ -120,7 +120,7 @@ class QueueSaveDedupeTest extends TestCase
 
         $this->assertSame('SMTP down', $result);
         $this->assertNull($modx->storageRows[7]['claimed_at']);
-        $this->assertNull($modx->storageRows[7]['expires_at']);
+        $this->assertNotEmpty($modx->storageRows[7]['expires_at']);
     }
 
     /**

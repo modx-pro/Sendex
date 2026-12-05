@@ -197,8 +197,7 @@ class QueueClaimTest extends TestCase
 
         $this->assertSame('smtp failed', $result);
         $this->assertNull($this->modx->queues[0]->get('claimed_at'));
-        $this->assertNull($this->modx->queues[0]->get('expires_at'));
-        $this->assertSame(2, $this->modx->getConnection()->executeCalls);
+        $this->assertNotEmpty($this->modx->queues[0]->get('expires_at'));
     }
 
     public function testDeliverPinsLeaseWhenDeleteFallbackFailsAfterSend()
@@ -216,6 +215,64 @@ class QueueClaimTest extends TestCase
         $this->assertCount(1, $this->modx->queues);
         $this->assertNotNull($this->modx->queues[0]->get('claimed_at'));
         $this->assertNull($this->modx->queues[0]->get('expires_at'));
+    }
+
+    public function testDeliverDropsRowWhenMaxAttemptsReached()
+    {
+        $this->modx->options['sendex_queue_max_attempts'] = 1;
+        $queue = $this->queue(20, 'max@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+
+        $result = sxQueueDeliver::send($queue, function () {
+            return 'SMTP down';
+        });
+
+        $this->assertSame('SMTP down', $result);
+        $this->assertCount(0, $this->modx->queues);
+        $messages = array_map(function ($row) {
+            return $row[1];
+        }, $this->modx->logs);
+        $this->assertNotEmpty(array_filter($messages, function ($message) {
+            return strpos($message, 'max attempts') !== false;
+        }));
+    }
+
+    public function testDeliverReleasesWithBackoffWhenUnderMaxAttempts()
+    {
+        $this->modx->options['sendex_queue_max_attempts'] = 5;
+        $queue = $this->queue(21, 'retry@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+
+        $result = sxQueueDeliver::send($queue, function () {
+            return 'SMTP down';
+        });
+
+        $this->assertSame('SMTP down', $result);
+        $this->assertCount(1, $this->modx->queues);
+        $row = $this->modx->queues[0];
+        $this->assertNull($row->get('claimed_at'));
+        $this->assertNotEmpty($row->get('expires_at'));
+        $this->assertGreaterThan(time(), strtotime((string) $row->get('expires_at')));
+    }
+
+    public function testDeliverDropsLegacyDeleteRowWhenMaxAttemptsReached()
+    {
+        $this->modx->options['sendex_queue_max_attempts'] = 1;
+        $queue = $this->queue(22, 'legacy-max@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+        $this->modx->getConnection()->failClaimUpdate = true;
+        $this->modx->getConnection()->claimUpdateErrorCode = '42S22';
+        $this->modx->getConnection()->claimUpdateErrorMessage = 'Unknown column claimed_at';
+
+        $result = sxQueueDeliver::send($queue, function () {
+            return 'smtp failed';
+        });
+
+        $this->assertSame('smtp failed', $result);
+        $this->assertCount(0, $this->modx->queues);
     }
 
     /**

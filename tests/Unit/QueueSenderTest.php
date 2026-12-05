@@ -116,8 +116,111 @@ class QueueSenderTest extends TestCase
         $this->assertStringContainsString('send skipped or failed', $this->modx->logs[0][1]);
     }
 
+    public function testDeliverMailSkipsIneligibleRecipientWithoutRetry()
+    {
+        $template = new modTemplate();
+        $this->modx->templates[1] = $template;
+
+        $newsletter = new sxNewsletter($this->modx);
+        $newsletter->fromArray(array('id' => 10, 'template' => 1, 'active' => 1, 'email_subject' => 'S'));
+        $this->modx->newsletters[10] = $newsletter;
+
+        $user = new modUser($this->modx);
+        $user->fromArray(array('id' => 5, 'username' => 'u', 'active' => 0));
+        $this->modx->users[5] = $user;
+        $profile = new modUserProfile($this->modx);
+        $profile->fromArray(array('internalKey' => 5, 'email' => 'u@example.com', 'blocked' => 0));
+        $this->modx->userProfiles[5] = $profile;
+
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id' => 7,
+            'newsletter_id' => 10,
+            'user_id' => 5,
+            'email' => 'u@example.com',
+        ));
+        $this->modx->subscribers[] = $subscriber;
+
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id' => 100,
+            'newsletter_id' => 10,
+            'subscriber_id' => 7,
+            'email_to' => 'u@example.com',
+            'email_subject' => 'S',
+            'email_body' => '',
+            'email_from' => 'from@example.com',
+            'email_from_name' => 'From',
+            'email_reply' => 'from@example.com',
+        ));
+        $this->modx->queues[] = $queue;
+
+        $result = sxQueueSender::deliverMail($queue);
+
+        $this->assertFalse($result);
+    }
+
+    public function testFlushSkipsClaimedRowsAndProcessesAvailableOnes()
+    {
+        $claimed = $this->addQueue(1);
+        $claimed->set('claimed_at', date('Y-m-d H:i:s'));
+        $claimed->set('expires_at', date('Y-m-d H:i:s', time() + 900));
+        $this->addQueue(2);
+
+        $seen = array();
+        $stats = sxQueueSender::flush($this->modx, array(
+            'limit'  => 2,
+            'sendFn' => function ($queue) use (&$seen) {
+                $seen[] = (int) $queue->get('id');
+
+                return true;
+            },
+        ));
+
+        $this->assertSame(array(2), $seen);
+        $this->assertSame(1, $stats['sent']);
+        $this->assertSame(0, $stats['skipped']);
+    }
+
+    public function testFlushOrdersById()
+    {
+        $this->addQueue(3);
+        $this->addQueue(1);
+        $this->addQueue(2);
+
+        $seen = array();
+        sxQueueSender::flush($this->modx, array(
+            'sendFn' => function ($queue) use (&$seen) {
+                $seen[] = (int) $queue->get('id');
+
+                return true;
+            },
+        ));
+
+        $this->assertSame(array(1, 2, 3), $seen);
+    }
+
+    public function testFlushReclaimsExpiredRows()
+    {
+        $expired = $this->addQueue(1);
+        $expired->set('claimed_at', date('Y-m-d H:i:s', time() - 3600));
+        $expired->set('expires_at', date('Y-m-d H:i:s', time() - 60));
+
+        $seen = array();
+        $stats = sxQueueSender::flush($this->modx, array(
+            'sendFn' => function ($queue) use (&$seen) {
+                $seen[] = (int) $queue->get('id');
+                return true;
+            },
+        ));
+
+        $this->assertSame(array(1), $seen);
+        $this->assertSame(1, $stats['sent']);
+    }
+
     /**
      * @param int $id
+     * @return sxQueue
      */
     private function addQueue($id)
     {
@@ -134,5 +237,7 @@ class QueueSenderTest extends TestCase
             'email_reply'     => 'from@example.com',
         ));
         $this->modx->queues[] = $queue;
+
+        return $queue;
     }
 }

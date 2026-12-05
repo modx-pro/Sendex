@@ -20,6 +20,9 @@ class FakePdoStatement
     /** @var array */
     private $lastErrorInfo = array('00000', null, null);
 
+    /** @var int */
+    private $lastSelectAttemptsId = 0;
+
     /**
      * @param FakeModX $modx
      * @param FakePdoConnection $connection
@@ -88,6 +91,24 @@ class FakePdoStatement
             return true;
         }
 
+        if (
+            stripos($this->sql, 'UPDATE ') === 0
+            && strpos($this->sql, 'SET claimed_at = NULL, expires_at = ?') !== false
+        ) {
+            $this->affectedRows = $this->releaseClaimRowWithBackoff($values);
+
+            return true;
+        }
+
+        if (
+            stripos($this->sql, 'SELECT attempts FROM ') === 0
+        ) {
+            $this->affectedRows = 0;
+            $this->lastSelectAttemptsId = isset($values[0]) ? (int) $values[0] : 0;
+
+            return true;
+        }
+
         if (stripos($this->sql, 'SHOW COLUMNS FROM ') === 0) {
             $this->affectedRows = count($this->connection->queueSchemaColumns);
 
@@ -150,6 +171,24 @@ class FakePdoStatement
         }
 
         return $rows;
+    }
+
+    /**
+     * @return array|false
+     */
+    public function fetch()
+    {
+        if (stripos($this->sql, 'SELECT attempts FROM ') === 0) {
+            foreach ($this->modx->queues as $queue) {
+                if ((int) $queue->get('id') === $this->lastSelectAttemptsId) {
+                    return array('attempts' => (int) $queue->get('attempts'));
+                }
+            }
+
+            return false;
+        }
+
+        return false;
     }
 
     /**
@@ -221,6 +260,7 @@ class FakePdoStatement
             $queue->set('claimed_at', date('Y-m-d H:i:s'));
             $queue->set('attempts', ((int) $queue->get('attempts')) + 1);
             $queue->set('expires_at', date('Y-m-d H:i:s', time() + 900));
+            $this->syncStorageRow($queue);
 
             return 1;
         }
@@ -246,10 +286,55 @@ class FakePdoStatement
 
             $queue->set('claimed_at', null);
             $queue->set('expires_at', null);
+            $this->syncStorageRow($queue);
 
             return 1;
         }
 
         return 0;
+    }
+
+    /**
+     * @param array $values
+     * @return int
+     */
+    private function releaseClaimRowWithBackoff(array $values)
+    {
+        $expiresAt = isset($values[0]) ? (string) $values[0] : null;
+        $id = isset($values[1]) ? (int) $values[1] : 0;
+        if ($id <= 0) {
+            return 0;
+        }
+
+        foreach ($this->modx->queues as $queue) {
+            if ((int) $queue->get('id') !== $id) {
+                continue;
+            }
+
+            $queue->set('claimed_at', null);
+            $queue->set('expires_at', $expiresAt);
+            $this->syncStorageRow($queue);
+
+            return 1;
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param object $queue
+     */
+    private function syncStorageRow($queue)
+    {
+        if (!isset($this->modx->storageRows) || !is_array($this->modx->storageRows)) {
+            return;
+        }
+
+        $id = (int) $queue->get('id');
+        if ($id > 0 && isset($this->modx->storageRows[$id])) {
+            $this->modx->storageRows[$id]['claimed_at'] = $queue->get('claimed_at');
+            $this->modx->storageRows[$id]['expires_at'] = $queue->get('expires_at');
+            $this->modx->storageRows[$id]['attempts'] = $queue->get('attempts');
+        }
     }
 }
