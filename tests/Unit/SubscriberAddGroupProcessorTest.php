@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../Support/TestableGroupSubscribe.php';
+require_once __DIR__ . '/../Support/TestableGroupSubscribeNewsletter.php';
 
 class SubscriberAddGroupProcessorTest extends TestCase
 {
@@ -54,18 +54,12 @@ class SubscriberAddGroupProcessorTest extends TestCase
 
     public function testDelegatesToSubscribeGroup()
     {
-        $newsletter = new class ($this->modx) extends TestableNewsletter {
-            public function subscribeGroup($group_id = 0)
-            {
-                TestableGroupSubscribe::$fixtureMembers = array(array(
-                    'user_id'  => 7,
-                    'username' => 'member',
-                    'email'    => 'member@example.com',
-                ));
-
-                return TestableGroupSubscribe::subscribeGroup($this, $group_id);
-            }
-        };
+        $newsletter = new TestableGroupSubscribeNewsletter($this->modx);
+        $newsletter->members = array(array(
+            'user_id'  => 7,
+            'username' => 'member',
+            'email'    => 'member@example.com',
+        ));
         $newsletter->set('id', 10);
         $this->modx->newsletters[10] = $newsletter;
 

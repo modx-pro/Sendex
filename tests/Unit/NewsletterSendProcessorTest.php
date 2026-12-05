@@ -61,6 +61,35 @@ class NewsletterSendProcessorTest extends TestCase
         $this->assertSame(2, $response['object']['sent']);
     }
 
+    public function testFailureMessageIsEscaped()
+    {
+        $newsletter = new class ($this->modx) extends TestableNewsletter {
+            /**
+             * @param array $options
+             * @return array
+             */
+            public function sendToSubscribers(array $options = array())
+            {
+                return array(
+                    'success'  => false,
+                    'message'  => '<img src=x onerror=alert(1)>',
+                    'queued'   => 0,
+                    'sent'     => 0,
+                    'skipped'  => 0,
+                    'failed'   => 1,
+                );
+            }
+        };
+        $newsletter->set('id', 10);
+        $this->modx->newsletters[10] = $newsletter;
+
+        $processor = new sxNewsletterSendProcessor($this->modx, array('id' => 10));
+        $response = $processor->process();
+
+        $this->assertFalse($response['success']);
+        $this->assertSame('&lt;img src=x onerror=alert(1)&gt;', $response['message']);
+    }
+
     public function testProcessorUsesDispatchClass()
     {
         $source = file_get_contents(

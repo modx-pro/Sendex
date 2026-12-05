@@ -109,7 +109,7 @@ class sxSubscribeConfirm
                 );
                 $effectiveEmail = $profile ? $profile->get('email') : '';
             }
-            if (empty($effectiveEmail) || !preg_match('/.+@.+\..+/i', (string) $effectiveEmail)) {
+            if (!sxSubscriberMatch::isValidEmail($effectiveEmail)) {
                 return array('status' => 'invalid');
             }
 

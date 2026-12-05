@@ -16,12 +16,12 @@ Sendex.grid.Queues = function(config) {
         ,sm: this.sm
         ,columns: [
             {header: _('sendex_queue_id'), sortable: true, dataIndex: 'id',width: 50}
-            ,{header: _('sendex_newsletter'), sortable: true, dataIndex: 'newsletter',width: 100}
-            ,{header: _('sendex_queue_email_to'), sortable: true, dataIndex: 'email_to',width: 75}
-            ,{header: _('sendex_queue_email_subject'), sortable: true, dataIndex: 'email_subject',width: 100}
-            ,{header: _('sendex_queue_email_from_name'), sortable: true, dataIndex: 'email_from_name',width: 100}
-            ,{header: _('sendex_queue_email_reply'), sortable: true, dataIndex: 'email_reply',width: 100, hidden: true}
-            ,{header: _('sendex_queue_email_from'), sortable: true, dataIndex: 'email_from',width: 100, hidden: true}
+            ,{header: _('sendex_newsletter'), sortable: true, dataIndex: 'newsletter',width: 100,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_queue_email_to'), sortable: true, dataIndex: 'email_to',width: 75,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_queue_email_subject'), sortable: true, dataIndex: 'email_subject',width: 100,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_queue_email_from_name'), sortable: true, dataIndex: 'email_from_name',width: 100,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_queue_email_reply'), sortable: true, dataIndex: 'email_reply',width: 100, hidden: true,renderer: Ext.util.Format.htmlEncode}
+            ,{header: _('sendex_queue_email_from'), sortable: true, dataIndex: 'email_from',width: 100, hidden: true,renderer: Ext.util.Format.htmlEncode}
             ,{header: _('sendex_queue_timestamp'), sortable: true, dataIndex: 'timestamp',width: 100}
             ,{header: '', dataIndex: 'actions',width: 75,renderer: Sendex.utils.renderActions, id: 'actions'}
         ],

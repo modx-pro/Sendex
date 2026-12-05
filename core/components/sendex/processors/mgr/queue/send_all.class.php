@@ -25,7 +25,7 @@ class sxQueueSendAllProcessor extends sxSendexProcessor
         ));
 
         if ($stats['firstError'] !== null) {
-            return $this->failure($stats['firstError']);
+            return $this->failure($this->escapeHtml($stats['firstError']));
         }
 
         return $this->success();

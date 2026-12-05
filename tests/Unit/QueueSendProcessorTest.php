@@ -50,13 +50,13 @@ class QueueSendProcessorTest extends TestCase
         /** @var FakeMail $mail */
         $mail = $this->modx->getService('mail');
         $mail->sendResult = false;
-        $mail->mailer->ErrorInfo = 'SMTP down';
+        $mail->mailer->ErrorInfo = 'SMTP <img src=x onerror=alert(1)> down';
 
         $processor = new sxQueueSendProcessor($this->modx, array('ids' => '7'));
         $response = $processor->process();
 
         $this->assertFalse($response['success']);
-        $this->assertSame('SMTP down', $response['message']);
+        $this->assertSame('SMTP &lt;img src=x onerror=alert(1)&gt; down', $response['message']);
     }
 
     public function testSendAllProcessorFailsOnFirstError()
@@ -66,13 +66,13 @@ class QueueSendProcessorTest extends TestCase
         /** @var FakeMail $mail */
         $mail = $this->modx->getService('mail');
         $mail->sendResult = false;
-        $mail->mailer->ErrorInfo = 'boom';
+        $mail->mailer->ErrorInfo = 'boom <b>first</b>';
 
         $processor = new sxQueueSendAllProcessor($this->modx);
         $response = $processor->process();
 
         $this->assertFalse($response['success']);
-        $this->assertSame('boom', $response['message']);
+        $this->assertSame('boom &lt;b&gt;first&lt;/b&gt;', $response['message']);
         $this->assertTrue($this->hasQueueId(2), 'stopOnError must not send the second row');
     }
 

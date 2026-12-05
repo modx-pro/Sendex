@@ -87,7 +87,8 @@ class sxNewsletterSubscription
             $email = $profile->get('email');
         }
 
-        if (empty($email) || !preg_match('/.+@.+\..+/i', $email)) {
+        $email = sxSubscriberMatch::normalizeEmail($email);
+        if (!sxSubscriberMatch::isValidEmail($email)) {
             return false;
         } elseif ($this->isSubscribed($userId, $email)) {
             return true;
@@ -161,7 +162,7 @@ class sxNewsletterSubscription
         }
 
         $email = sxSubscriberMatch::normalizeEmail($email);
-        if ($email === '' || !preg_match('/.+@.+\..+/i', $email)) {
+        if (!sxSubscriberMatch::isValidEmail($email)) {
             return false;
         }
 

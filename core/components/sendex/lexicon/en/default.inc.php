@@ -64,7 +64,7 @@ $_lang['sendex_subscribers_err_ns'] = 'Subscribers not set.';
 $_lang['sendex_selection_err_ns'] = 'Select at least one row.';
 $_lang['sendex_subscriber_err_remove'] = 'Error when remove subscriber.';
 $_lang['sendex_subscriber_err_save'] = 'Error when save subscriber.';
-$_lang['sendex_subscriber_err_email'] = 'Email of subscriber is not set.';
+$_lang['sendex_subscriber_err_email'] = 'Email of subscriber is invalid or not set.';
 $_lang['sendex_subscriber_err_group'] = 'You must specify the group for add of subscribers.';
 
 $_lang['sendex_subscriber_id'] = 'id';

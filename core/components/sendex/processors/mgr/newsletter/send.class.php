@@ -30,7 +30,7 @@ class sxNewsletterSendProcessor extends sxSendexProcessor
 
         $result = $newsletter->sendToSubscribers();
         if (!$result['success']) {
-            return $this->failure($result['message'], array(
+            return $this->failure($this->escapeHtml($result['message']), array(
                 'queued'  => $result['queued'],
                 'sent'    => $result['sent'],
                 'skipped' => $result['skipped'],

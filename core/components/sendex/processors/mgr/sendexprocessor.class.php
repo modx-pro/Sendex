@@ -38,4 +38,28 @@ abstract class sxSendexProcessor extends modProcessor
 
         return array($ids, null);
     }
+
+    /**
+     * @param mixed $value
+     * @return string
+     */
+    protected function escapeHtml($value)
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * Failure response from plain-text lines joined with a <br/> separator.
+     *
+     * @param string[] $lines
+     * @return array
+     */
+    protected function failureWithEscapedLines(array $lines)
+    {
+        $lines = array_map(function ($line) {
+            return $this->escapeHtml($line);
+        }, $lines);
+
+        return $this->failure(implode('<br/>', $lines));
+    }
 }
