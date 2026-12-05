@@ -187,7 +187,10 @@ Ext.extend(Sendex.grid.Newsletters,MODx.grid.Grid,Ext.apply({
                 id: ids[0]
             },
             listeners: {
-                success: {fn:function() { this.refresh(); },scope:this}
+                success: {fn:function(r) {
+                    Sendex.utils.showSuccessStatus(r);
+                    this.refresh();
+                },scope:this}
             }
         });
     }
@@ -350,7 +353,10 @@ Ext.extend(Sendex.window.UpdateNewsletter,MODx.Window,{
                 id: id
             },
             listeners: {
-                success: {fn:function() { this.hide(); },scope:this}
+                success: {fn:function(r) {
+                    Sendex.utils.showSuccessStatus(r);
+                    this.hide();
+                },scope:this}
             }
         });
     }

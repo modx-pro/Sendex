@@ -73,7 +73,10 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
                 ,newsletter_id: newsletter.id
             }
             ,listeners: {
-                success: {fn:function(r) {this.refresh();},scope:this}
+                success: {fn:function(r) {
+                    Sendex.utils.showSuccessStatus(r);
+                    this.refresh();
+                },scope:this}
             }
         });
     }
@@ -89,7 +92,10 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
                 action: 'mgr/queue/send'
             },
             listeners: {
-                success: {fn:function() {this.refresh();},scope:this}
+                success: {fn:function(r) {
+                    Sendex.utils.showSuccessStatus(r);
+                    this.refresh();
+                },scope:this}
             }
         });
     }
@@ -120,7 +126,8 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
             },
             listeners: {
                 success: {
-                    fn: function () {
+                    fn: function (r) {
+                        Sendex.utils.showSuccessStatus(r);
                         this.refresh();
                     }, scope: this
                 }
