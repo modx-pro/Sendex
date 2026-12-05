@@ -80,7 +80,7 @@ class sxSubscriberMerge
     }
 
     /**
-     * Merge guests for an activated / saved user.
+     * Merge guests for an activated / saved user when eligible (#169).
      *
      * @param object $xpdo
      * @param object|null $user
@@ -89,6 +89,15 @@ class sxSubscriberMerge
     public static function attachGuestsForUser($xpdo, $user)
     {
         if ($user === null || !method_exists($user, 'get')) {
+            return 0;
+        }
+
+        if (!sxUserProfile::isActiveUser($user)) {
+            return 0;
+        }
+
+        $profile = sxUserProfile::profileArray($user, $xpdo);
+        if (is_array($profile) && !empty($profile['blocked'])) {
             return 0;
         }
 

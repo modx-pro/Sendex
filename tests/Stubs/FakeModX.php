@@ -437,12 +437,41 @@ class FakeModX extends modX
     protected function userProfileCollection($criteria)
     {
         $ids = $this->inCriteria($criteria, 'internalKey');
+        $email = null;
+        if (is_array($criteria) && isset($criteria['email'])) {
+            $email = strtolower((string) $criteria['email']);
+        }
+
         $out = array();
+        $seen = array();
         foreach ($this->userProfiles as $userId => $profile) {
             if ($ids && !in_array((int) $userId, $ids, true)) {
                 continue;
             }
+            if ($email !== null && strtolower((string) $profile->get('email')) !== $email) {
+                continue;
+            }
             $out[] = $profile;
+            $seen[(int) $userId] = true;
+        }
+
+        if ($email !== null) {
+            foreach ($this->profiles as $userId => $profileEmail) {
+                if (isset($seen[(int) $userId])) {
+                    continue;
+                }
+                if ($ids && !in_array((int) $userId, $ids, true)) {
+                    continue;
+                }
+                if (strtolower((string) $profileEmail) !== $email) {
+                    continue;
+                }
+                $profile = new modUserProfile($this);
+                $profile->set('email', $profileEmail);
+                $profile->set('blocked', false);
+                $profile->set('internalKey', $userId);
+                $out[] = $profile;
+            }
         }
 
         return $out;

@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__FILE__) . '/sxuserprofile.class.php';
+
 /**
  * Subscriber identity within one newsletter: match by user_id OR email.
  */
@@ -226,7 +228,9 @@ class sxSubscriberMatch
     }
 
     /**
-     * If user_id empty, resolve modUser by profile email.
+     * If user_id empty, resolve an eligible modUser by profile email (#169).
+     *
+     * Eligible means active and not blocked — same gate as queue recipients.
      *
      * @param object $xpdo
      * @param int $userId
@@ -245,11 +249,63 @@ class sxSubscriberMatch
             return 0;
         }
 
+        foreach (self::profilesByEmail($xpdo, $email) as $profile) {
+            $candidateId = self::eligibleUserIdFromProfile($xpdo, $profile);
+            if ($candidateId > 0) {
+                return $candidateId;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param object $xpdo
+     * @param string $email
+     * @return object[]
+     */
+    private static function profilesByEmail($xpdo, $email)
+    {
+        if (method_exists($xpdo, 'getCollection')) {
+            $collection = $xpdo->getCollection('modUserProfile', array('email' => $email));
+            if (is_array($collection) && $collection !== array()) {
+                return $collection;
+            }
+        }
+
         $profile = $xpdo->getObject('modUserProfile', array('email' => $email));
-        if (!$profile) {
+        if ($profile) {
+            return array($profile);
+        }
+
+        return array();
+    }
+
+    /**
+     * @param object $xpdo
+     * @param object $profile
+     * @return int
+     */
+    private static function eligibleUserIdFromProfile($xpdo, $profile)
+    {
+        if (!is_object($profile) || !method_exists($profile, 'get')) {
             return 0;
         }
 
-        return (int) $profile->get('internalKey');
+        if ($profile->get('blocked')) {
+            return 0;
+        }
+
+        $candidateId = (int) $profile->get('internalKey');
+        if ($candidateId <= 0) {
+            return 0;
+        }
+
+        $user = $xpdo->getObject('modUser', $candidateId);
+        if (!$user || !sxUserProfile::isActiveUser($user)) {
+            return 0;
+        }
+
+        return $candidateId;
     }
 }
