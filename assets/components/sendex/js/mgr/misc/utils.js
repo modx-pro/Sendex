@@ -113,18 +113,82 @@ Sendex.utils.getSearchField = function(grid, config) {
     }, config);
 };
 
+/** @type {Function|null} active onAjax detach (#162) */
+Sendex.utils._ajaxDetach = null;
+
+/**
+ * Arm one-shot loading mask for the next Ext.Ajax request (#162).
+ * Detaches on requestcomplete and requestexception; re-entry clears prior handlers.
+ *
+ * @param {Ext.Element} el
+ * @return {Function} detach
+ */
 Sendex.utils.onAjax = function(el) {
-    Ext.Ajax.el = el;
-    Ext.Ajax.on('beforerequest', Sendex.utils.beforerequest);
-    Ext.Ajax.on('requestcomplete', Sendex.utils.requestcomplete);
+    if (typeof Sendex.utils._ajaxDetach === 'function') {
+        Sendex.utils._ajaxDetach();
+    }
+
+    const maskEl = el;
+    const before = function() {
+        if (maskEl && maskEl.mask) {
+            maskEl.mask(_('loading'), 'x-mask-loading');
+        }
+    };
+    const detach = function() {
+        if (maskEl && maskEl.unmask) {
+            maskEl.unmask();
+        }
+        Ext.Ajax.un('beforerequest', before);
+        Ext.Ajax.un('requestcomplete', detach);
+        Ext.Ajax.un('requestexception', detach);
+        if (Ext.Ajax.el === maskEl) {
+            Ext.Ajax.el = null;
+        }
+        if (Sendex.utils._ajaxDetach === detach) {
+            Sendex.utils._ajaxDetach = null;
+        }
+    };
+
+    Ext.Ajax.el = maskEl;
+    Ext.Ajax.on('beforerequest', before);
+    Ext.Ajax.on('requestcomplete', detach);
+    Ext.Ajax.on('requestexception', detach);
+    Sendex.utils._ajaxDetach = detach;
+
+    return detach;
 };
 
-Sendex.utils.beforerequest = function() {Ext.Ajax.el.mask(_('loading'),'x-mask-loading');};
-Sendex.utils.requestcomplete = function() {
-    Ext.Ajax.el.unmask();
-    Ext.Ajax.el = null;
-    Ext.Ajax.un('beforerequest', Sendex.utils.beforerequest);
-    Ext.Ajax.un('requestcomplete', Sendex.utils.requestcomplete);
+/**
+ * Confirm, then arm onAjax only after Yes so Cancel leaves no global listeners (#162).
+ *
+ * @param {Ext.Element} el
+ * @param {Object} config title, text, url, params, listeners (MODx.Ajax.request shape)
+ */
+Sendex.utils.confirmAjax = function(el, config) {
+    config = config || {};
+    const title = config.title || '';
+    const text = config.text || '';
+    const requestConfig = Ext.apply({}, config);
+    delete requestConfig.title;
+    delete requestConfig.text;
+    delete requestConfig.emptyLex;
+
+    Ext.Msg.confirm(title, text, function(btn) {
+        if (btn !== 'yes') {
+            return;
+        }
+        Sendex.utils.onAjax(el);
+        try {
+            MODx.Ajax.request(Ext.apply({
+                url: requestConfig.url || Sendex.config.connector_url
+            }, requestConfig));
+        } catch (err) {
+            if (typeof Sendex.utils._ajaxDetach === 'function') {
+                Sendex.utils._ajaxDetach();
+            }
+            throw err;
+        }
+    });
 };
 
 /**
@@ -225,29 +289,39 @@ Sendex.grid.SelectionMixin = {
 
     confirmWithSelection: function(config) {
         config = config || {};
-        var ids = this.requireSelectedIds(config.emptyLex);
+        const ids = this.requireSelectedIds(config.emptyLex);
         if (!ids) {
             return;
         }
-        Sendex.utils.onAjax(this.getEl());
-        config.params = Ext.apply({}, config.params || {});
-        config.params.ids = ids.join(',');
-        MODx.msg.confirm(Ext.apply({
-            url: config.url || this.config.url || Sendex.config.connector_url
-        }, config));
+        const params = Ext.apply({}, config.params || {});
+        params.ids = ids.join(',');
+        Sendex.utils.confirmAjax(this.getEl(), Ext.apply({}, config, {
+            url: config.url || this.config.url || Sendex.config.connector_url,
+            params: params
+        }));
     },
 
     ajaxWithSelection: function(config) {
         config = config || {};
-        var ids = this.requireSelectedIds(config.emptyLex);
+        const ids = this.requireSelectedIds(config.emptyLex);
         if (!ids) {
             return;
         }
+        const params = Ext.apply({}, config.params || {});
+        params.ids = ids.join(',');
+        const requestConfig = Ext.apply({}, config, {
+            url: config.url || this.config.url || Sendex.config.connector_url,
+            params: params
+        });
+        delete requestConfig.emptyLex;
         Sendex.utils.onAjax(this.getEl());
-        config.params = Ext.apply({}, config.params || {});
-        config.params.ids = ids.join(',');
-        MODx.Ajax.request(Ext.apply({
-            url: config.url || this.config.url || Sendex.config.connector_url
-        }, config));
+        try {
+            MODx.Ajax.request(requestConfig);
+        } catch (err) {
+            if (typeof Sendex.utils._ajaxDetach === 'function') {
+                Sendex.utils._ajaxDetach();
+            }
+            throw err;
+        }
     }
 };

@@ -24,6 +24,57 @@ class MgrGridSelectionContractTest extends TestCase
         $this->assertStringContainsString('data-action="', $source);
     }
 
+    public function testOnAjaxDetachesOnCompleteAndException()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/misc/utils.js'
+        );
+
+        $this->assertStringContainsString("Ext.Ajax.on('requestexception'", $source);
+        $this->assertStringContainsString("Ext.Ajax.un('beforerequest'", $source);
+        $this->assertStringContainsString("Ext.Ajax.un('requestcomplete'", $source);
+        $this->assertStringContainsString("Ext.Ajax.un('requestexception'", $source);
+        $this->assertStringContainsString('Sendex.utils.confirmAjax', $source);
+        $this->assertStringContainsString('Sendex.utils.confirmAjax(this.getEl()', $source);
+        $this->assertStringNotContainsString('Sendex.utils.beforerequest', $source);
+        $this->assertStringNotContainsString('Sendex.utils.requestcomplete', $source);
+
+        // confirmWithSelection must arm mask only after Yes via confirmAjax (#162).
+        if (
+            !preg_match(
+                '/confirmWithSelection:\s*function\s*\([^)]*\)\s*\{(.*?)\}(?=\s*,\s*ajaxWithSelection)/s',
+                $source,
+                $match
+            )
+        ) {
+            $this->fail('confirmWithSelection body not found');
+        }
+        $this->assertStringContainsString('confirmAjax', $match[1]);
+        $this->assertStringNotContainsString('onAjax', $match[1]);
+        $this->assertStringNotContainsString('MODx.msg.confirm', $match[1]);
+    }
+
+    public function testConfirmDialogsUseConfirmAjaxNotPreArmedOnAjax()
+    {
+        $base = dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/widgets/';
+        $files = array(
+            'queues.grid.js' => array('sendAll', 'removeAll', 'confirmCreateQueues'),
+            'newsletters.grid.js' => array('sendNewsletter', 'sendToSubscribers'),
+        );
+
+        foreach ($files as $file => $methods) {
+            $source = file_get_contents($base . $file);
+            $this->assertStringNotContainsString('MODx.msg.confirm', $source, $file);
+            foreach ($methods as $method) {
+                $this->assertMatchesRegularExpression(
+                    '/' . preg_quote($method, '/') . '\s*:\s*function[\s\S]*?confirmAjax/',
+                    $source,
+                    $file . '::' . $method
+                );
+            }
+        }
+    }
+
     public function testGridsUseSelectionMixinAndDropLocalCopyPaste()
     {
         $base = dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/widgets/';
