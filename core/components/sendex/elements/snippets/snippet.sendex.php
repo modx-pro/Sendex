@@ -143,9 +143,10 @@ if ($handlesRequest) {
                         $placeholders['error'] = 1;
                         break;
                     }
+                    // Guest branch: never pass mgr session user id when web is anonymous (#164).
                     $guestResult = $newsletter->subscribeGuest(
                         $email,
-                        $modx->user->id,
+                        $isAuthenticated ? (int) $modx->user->id : 0,
                         $linkTTL,
                         $requireConfirm
                     );

@@ -19,6 +19,14 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString('$isCodeUnsubscribeRequest', $source);
         $this->assertStringNotContainsString("&& \$method === 'POST'", $source);
         $this->assertStringContainsString('subscribeGuest(', $source);
+        $this->assertStringContainsString(
+            '$isAuthenticated ? (int) $modx->user->id : 0',
+            $source
+        );
+        $this->assertStringNotContainsString(
+            "subscribeGuest(\n                        \$email,\n                        \$modx->user->id,",
+            $source
+        );
         $this->assertStringNotContainsString('->checkEmail(', $source);
         $this->assertStringNotContainsString("urldecode(\$_REQUEST['email'])", $source);
         $this->assertStringNotContainsString("htmlentities(strip_tags(", $source);

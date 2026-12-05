@@ -23,9 +23,32 @@ class NewsletterSubscribeGuestTest extends TestCase
 
         $this->assertSame('subscribed', $result['status']);
         $this->assertCount(1, $this->modx->subscribers);
+        $this->assertSame(0, (int) $this->modx->subscribers[0]->get('user_id'));
         $this->assertSame(array(), $this->modx->registryEntries);
         $this->assertSame('guest', $this->modx->invoked[0][1]['source']);
         $this->assertSame('guest', $this->modx->invoked[1][1]['source']);
+    }
+
+    public function testGuestFlowWithMgrSessionUsesZeroWhenNotWebAuthenticated()
+    {
+        // Mirrors snippet: mgr user id exists, but web context is not authenticated (#164).
+        $mgrUserId = 7;
+        $isAuthenticated = false;
+        $guestUserId = $isAuthenticated ? (int) $mgrUserId : 0;
+
+        $result = $this->newsletter->subscribeGuest('test@example.com', $guestUserId, 1800, false);
+
+        $this->assertSame('subscribed', $result['status']);
+        $this->assertSame(0, $guestUserId);
+        $this->assertSame(0, (int) $this->modx->subscribers[0]->get('user_id'));
+    }
+
+    public function testSubscribeGuestPersistsNonZeroUserIdWhenPassed()
+    {
+        $result = $this->newsletter->subscribeGuest('linked@example.com', 5, 1800, false);
+
+        $this->assertSame('subscribed', $result['status']);
+        $this->assertSame(5, (int) $this->modx->subscribers[0]->get('user_id'));
     }
 
     public function testConfirmFlowStoresHashWhenRequired()
