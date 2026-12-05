@@ -160,6 +160,19 @@ if ($object->xpdo) {
             sendexReconnectMigrations($modx);
 
             if ($success && $options[xPDOTransport::PACKAGE_ACTION] === xPDOTransport::ACTION_UPGRADE) {
+                $chunkUpgradeFile = $componentPath . 'model/sendex/sxstockchunkupgrade.class.php';
+                if (file_exists($chunkUpgradeFile)) {
+                    try {
+                        require_once $chunkUpgradeFile;
+                        sxStockChunkUpgrade::run($modx, $componentPath);
+                    } catch (Throwable $e) {
+                        $modx->log(
+                            modX::LOG_LEVEL_ERROR,
+                            '[Sendex] Stock chunk upgrade failed (#166): ' . $e->getMessage()
+                        );
+                    }
+                }
+
                 /** @var modSystemSetting $csrfSetting */
                 $csrfSetting = $modx->getObject('modSystemSetting', array('key' => 'sendex_csrf_protect'));
                 if ($csrfSetting) {

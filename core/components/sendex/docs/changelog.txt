@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#155] Guest email is validated with `FILTER_VALIDATE_EMAIL` in the snippet, subscribe, confirm, and group paths; manager grids, combo templates, and manager error messages HTML-encode user-controlled values, closing stored XSS via guest email. `FILTER_VALIDATE_EMAIL` is stricter than the previous regex: addresses it rejects (including internationalized domains) are now refused, so use punycode for IDN emails.
 
 ### Fixed
+- [#166] Upgrading from 1.x no longer breaks stock subscribe/unsubscribe forms: the upgrade resolver replaces the standard `tpl.Sendex.subscribe.auth`, `tpl.Sendex.subscribe.guest`, and `tpl.Sendex.unsubscribe` chunks with the current CSRF-aware versions when their content still matches one of the known pre-CSRF 1.x stock variants (plain form and AJAX widget, whitespace-insensitive). Customized chunks are left untouched and a warning is logged telling the owner to add the hidden `sendex_csrf` field or disable `sendex_csrf_protect`. CSRF is still force-enabled on upgrade for security.
 - [#165] Guest subscribe/unsubscribe CSRF validation now works when no PHP session is active (`anonymous_sessions=0` or custom session settings): the token falls back to a signed double-submit cookie with a warning in the MODX log. Missing `site_id` or an unwritable cookie fails closed with an error log instead of silently rejecting every form.
 
 ## [2.0.2-pl] - 2026-12-03

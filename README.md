@@ -67,6 +67,18 @@ vendor/bin/phinx migrate -c phinx.php
 
 Root `composer.json` remains for PHPUnit/phpcs only.
 
+### Upgrading from 1.x (#166)
+
+`BUILD_CHUNK_UPDATE` is `false`, so the transport never overwrites existing chunks. On upgrade the migrations resolver replaces the stock `tpl.Sendex.subscribe.auth`, `tpl.Sendex.subscribe.guest`, and `tpl.Sendex.unsubscribe` chunks with the current CSRF-aware versions **only when their content still matches one of the known pre-CSRF 1.x stock variants** (the plain form and the AJAX widget variant, compared whitespace-insensitively). Customized chunks are left untouched; the resolver logs a warning telling you to add the hidden CSRF field or disable protection.
+
+CSRF (`sendex_csrf_protect`) is still force-enabled on every upgrade for security (#129). If you keep a custom form chunk, add the hidden field:
+
+```html
+<input type="hidden" name="sendex_csrf" value="[[+csrf_token]]">
+```
+
+or explicitly disable protection with `&csrfProtect=`0`` / `sendex_csrf_protect=0` (re-set it after each upgrade).
+
 ## Front-end
 
 ```
@@ -107,6 +119,7 @@ Guest chunk structure (for custom templates):
   <p class="sendex-message [[+class]]" data-sendex-message><b>[[+message]]</b></p>
   <form action="" method="post" data-sendex-form>
     <input type="hidden" name="sx_action" value="subscribe">
+    <input type="hidden" name="sendex_csrf" value="[[+csrf_token]]">
     <input type="email" name="email" required>
     <button type="submit">Subscribe</button>
   </form>

@@ -72,6 +72,9 @@ class FakeModX extends modX
     /** @var array<string,object> */
     public $systemSettings = array();
 
+    /** @var array<string,modChunk> */
+    public $chunks = array();
+
     /** @var FakePdoConnection|null */
     public $fakeConnection;
 
@@ -234,6 +237,10 @@ class FakeModX extends modX
             $this->getObjectCalls[$class] = 0;
         }
         $this->getObjectCalls[$class]++;
+        if ($class === 'modChunk') {
+            $name = is_array($criteria) && isset($criteria['name']) ? (string) $criteria['name'] : '';
+            return $name !== '' && isset($this->chunks[$name]) ? $this->chunks[$name] : null;
+        }
         if ($class === 'modSystemSetting') {
             $key = is_array($criteria) && isset($criteria['key']) ? (string) $criteria['key'] : '';
             return $key !== '' && isset($this->systemSettings[$key]) ? $this->systemSettings[$key] : null;

@@ -49,13 +49,18 @@ namespace Phinx\Migration;
 if (!class_exists('Phinx\\Migration\\Manager')) {
     class Manager
     {
+        /** @var bool */
+        public static $failMigration = true;
+
         public function __construct($config, $input, $output)
         {
         }
 
         public function migrate($environment)
         {
-            throw new \RuntimeException('Simulated migration failure');
+            if (static::$failMigration) {
+                throw new \RuntimeException('Simulated migration failure');
+            }
         }
     }
 }
