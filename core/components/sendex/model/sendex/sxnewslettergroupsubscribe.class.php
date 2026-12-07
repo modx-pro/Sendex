@@ -156,9 +156,9 @@ class sxNewsletterGroupSubscribe
 
         $c = $xpdo->newQuery('modUser');
         $c->select($xpdo->getSelectColumns('modUser', 'modUser', '', array('id', 'username')));
-        $c->select(array(
-            'Profile.email' => 'email',
-        ));
+        // xPDO does not apply the alias of select(array('Profile.email' => 'email')), the
+        // row key stays "Profile.email"; a column prefix gives a stable alias on 2.8 and 3.x.
+        $c->select($xpdo->getSelectColumns('modUserProfile', 'Profile', 'profile_', array('email')));
         $c->innerJoin('modUserGroupMember', 'UserGroupMembers');
         $c->innerJoin(
             'modUserGroup',
@@ -182,7 +182,7 @@ class sxNewsletterGroupSubscribe
                 $members[] = array(
                     'user_id'  => (int) $row['id'],
                     'username' => (string) $row['username'],
-                    'email'    => (string) $row['email'],
+                    'email'    => (string) $row['profile_email'],
                 );
             }
         }
@@ -286,8 +286,7 @@ class sxNewsletterGroupSubscribe
                 . ' (`newsletter_id`, `user_id`, `email`, `code`) VALUES '
                 . implode(', ', $placeholders);
 
-            $conn = $xpdo->getConnection();
-            $stmt = $conn->prepare($sql);
+            $stmt = $xpdo->prepare($sql);
             if (!$stmt || !$stmt->execute($values)) {
                 foreach ($chunk as $row) {
                     $errors[] = $row['username'] . ': ' . $xpdo->lexicon('sendex_subscriber_err_save');

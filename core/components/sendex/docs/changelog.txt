@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- [#175] Real MODX 2.8.8 / 3.2.4 integration CI: builds the transport, installs and reinstalls it, upgrades fixtures from 1.1.3 and 2.0.2, calls every manager connector action, and runs `cron/send.php` with mail interception and a Sendex deprecation/error log gate.
+
 ### Security
 - [#156] Queue email bodies no longer inherit `user.*` / `profile.*` placeholders from the previous recipient during one flush; those placeholders are cleared before and after each render. `[[+user.*]]` is now limited to safe `modUser` fields (`id`, `username`, `active`, `primary_group`, `createdon`), so `password`, `salt`, and `hash_class` can no longer reach email templates. The demo template no longer advertises the removed fields.
 - [#155] Guest email is validated with `FILTER_VALIDATE_EMAIL` in the snippet, subscribe, confirm, and group paths; manager grids, combo templates, and manager error messages HTML-encode user-controlled values, closing stored XSS via guest email. `FILTER_VALIDATE_EMAIL` is stricter than the previous regex: addresses it rejects (including internationalized domains) are now refused, so use punycode for IDN emails.
