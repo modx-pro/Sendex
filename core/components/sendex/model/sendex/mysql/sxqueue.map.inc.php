@@ -11,6 +11,7 @@ $xpdo_meta_map['sxQueue'] = array(
     'subscriber_id'   => 0,
     'timestamp'       => 'CURRENT_TIMESTAMP',
     'claimed_at'      => null,
+    'claimed_by'      => '',
     'attempts'        => 0,
     'expires_at'      => null,
     'email_to'        => '',
@@ -54,6 +55,14 @@ $xpdo_meta_map['sxQueue'] = array(
       'phptype' => 'timestamp',
       'null'    => true,
       'default' => null,
+    ),
+    'claimed_by'      =>
+    array(
+      'dbtype'    => 'varchar',
+      'precision' => '36',
+      'phptype'   => 'string',
+      'null'      => true,
+      'default'   => '',
     ),
     'attempts'        =>
     array(

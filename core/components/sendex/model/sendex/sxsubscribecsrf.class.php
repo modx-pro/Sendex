@@ -142,13 +142,18 @@ class sxSubscribeCsrf
 
         $secure = static::isHttps($modx);
 
-        return setcookie($name, $value, array(
-            'expires'  => 0,
-            'path'     => '/',
-            'secure'   => $secure,
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ));
+        if (PHP_VERSION_ID >= 70300) {
+            return setcookie($name, $value, array(
+                'expires'  => 0,
+                'path'     => '/',
+                'secure'   => $secure,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ));
+        }
+
+        // PHP 7.2 does not support the options-array signature.
+        return setcookie($name, $value, 0, '/; samesite=Lax', '', $secure, true);
     }
 
     /**

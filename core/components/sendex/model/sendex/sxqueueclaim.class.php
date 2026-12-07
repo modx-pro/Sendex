@@ -23,6 +23,11 @@ class sxQueueClaim
     private static $lastStrategy = 'none';
 
     /**
+     * @var string
+     */
+    private static $lastClaimToken = '';
+
+    /**
      * @param object $xpdo
      * @param int $id
      * @return bool true when this worker owns the row
@@ -30,6 +35,7 @@ class sxQueueClaim
     public static function tryClaim($xpdo, $id)
     {
         $id = (int) $id;
+        self::$lastClaimToken = '';
         if ($id <= 0) {
             self::$lastStrategy = 'none';
             return false;
@@ -67,6 +73,26 @@ class sxQueueClaim
     }
 
     /**
+     * @return string
+     */
+    public static function lastClaimToken()
+    {
+        return self::$lastClaimToken;
+    }
+
+    /**
+     * @return string
+     */
+    private static function newClaimToken()
+    {
+        try {
+            return bin2hex(random_bytes(16));
+        } catch (Throwable $e) {
+            return uniqid('sxq_', true);
+        }
+    }
+
+    /**
      * @param object $xpdo
      * @param int $id
      * @return bool|null true/false when SQL path is available, null when fallback needed
@@ -87,6 +113,35 @@ class sxQueueClaim
             return null;
         }
 
+        $token = self::newClaimToken();
+        $sqlWithOwner = 'UPDATE ' . $table
+            . ' SET claimed_at = CURRENT_TIMESTAMP,'
+            . ' claimed_by = ?,'
+            . ' attempts = attempts + 1,'
+            . ' expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ' . self::CLAIM_TTL_SECONDS . ' SECOND)'
+            . ' WHERE id = ?'
+            . ' AND (claimed_at IS NULL OR (expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP))';
+        $stmt = $connection->prepare($sqlWithOwner);
+        if (!$stmt) {
+            // Only fall through when schema mismatch is confirmed.
+            if (!self::hasLegacySchemaError(null, $connection)) {
+                return false;
+            }
+        } else {
+            if ($stmt->execute(array($token, $id))) {
+                $claimed = !method_exists($stmt, 'rowCount') || (int) $stmt->rowCount() > 0;
+                if ($claimed) {
+                    self::$lastClaimToken = $token;
+                }
+
+                return $claimed;
+            }
+            if (!self::hasLegacySchemaError($stmt, $connection)) {
+                return false;
+            }
+        }
+
+        // Legacy schema without claimed_by.
         $sql = 'UPDATE ' . $table
             . ' SET claimed_at = CURRENT_TIMESTAMP,'
             . ' attempts = attempts + 1,'

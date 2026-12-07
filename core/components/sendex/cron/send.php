@@ -23,7 +23,17 @@ if (!sxModxConfigPath::corePathDefined() || !defined('MODX_CONFIG_KEY')) {
     require_once $modxConfigPath;
 }
 
-require_once MODX_CORE_PATH . 'config/' . MODX_CONFIG_KEY . '.inc.php';
+if (!defined('MODX_CONFIG_KEY')) {
+    fwrite(STDERR, "Sendex cron: MODX_CONFIG_KEY is not defined after loading config.core.php\n");
+    exit(1);
+}
+
+$configFile = MODX_CORE_PATH . 'config/' . MODX_CONFIG_KEY . '.inc.php';
+if (!is_file($configFile)) {
+    fwrite(STDERR, "Sendex cron: MODX config not found: {$configFile}\n");
+    exit(1);
+}
+require_once $configFile;
 require_once MODX_CONNECTORS_PATH . 'index.php';
 
 $corePath = $modx->getOption('sendex_core_path', null, $modx->getOption('core_path') . 'components/sendex/');

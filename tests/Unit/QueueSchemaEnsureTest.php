@@ -22,6 +22,7 @@ class QueueSchemaEnsureTest extends TestCase
 
         $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
         $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('claimed_by', $connection->queueSchemaColumns);
         $this->assertContains('attempts', $connection->queueSchemaColumns);
         $this->assertContains('expires_at', $connection->queueSchemaColumns);
 
@@ -36,6 +37,7 @@ class QueueSchemaEnsureTest extends TestCase
         $connection = $this->modx->getConnection();
         $connection->queueSchemaColumns = array_merge($connection->queueSchemaColumns, array(
             'claimed_at',
+            'claimed_by',
             'attempts',
             'expires_at',
         ));
@@ -67,6 +69,7 @@ class QueueSchemaEnsureTest extends TestCase
         $connection = $this->modx->getConnection();
         $connection->queueSchemaColumns = array_merge($connection->queueSchemaColumns, array(
             'claimed_at',
+            'claimed_by',
             'attempts',
             'expires_at',
         ));
@@ -83,7 +86,7 @@ class QueueSchemaEnsureTest extends TestCase
     public function testEnsureSkipsDbProbeWhenCacheHit()
     {
         $cacheManager = new FakeCacheManager();
-        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $cacheManager->store['queue_schema_claim_fields_v2'] = true;
         $this->modx->cacheManager = $cacheManager;
         $connection = $this->modx->getConnection();
 
@@ -97,6 +100,7 @@ class QueueSchemaEnsureTest extends TestCase
         $connection = $this->modx->getConnection();
         $connection->queueSchemaColumns = array_merge($connection->queueSchemaColumns, array(
             'claimed_at',
+            'claimed_by',
             'attempts',
             'expires_at',
         ));
@@ -108,20 +112,20 @@ class QueueSchemaEnsureTest extends TestCase
     public function testClearCacheResetsStaticAndDeletesCacheEntry()
     {
         $cacheManager = new FakeCacheManager();
-        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $cacheManager->store['queue_schema_claim_fields_v2'] = true;
         $this->modx->cacheManager = $cacheManager;
         sxQueueSchema::resetEnsured();
         // prime static
         $this->assertTrue(sxQueueSchema::ensureClaimFields($this->modx));
 
         sxQueueSchema::clearCache($this->modx);
-        $this->assertArrayNotHasKey('queue_schema_claim_fields', $cacheManager->store);
+        $this->assertArrayNotHasKey('queue_schema_claim_fields_v2', $cacheManager->store);
     }
 
     public function testClearCacheRestoresSafetyPathForIncompleteSchema()
     {
         $cacheManager = new FakeCacheManager();
-        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $cacheManager->store['queue_schema_claim_fields_v2'] = true;
         $this->modx->cacheManager = $cacheManager;
         $connection = $this->modx->getConnection();
         $connection->queueSchemaColumns = array(
@@ -144,6 +148,7 @@ class QueueSchemaEnsureTest extends TestCase
         $this->assertNotEmpty($showColumns);
         $this->assertNotEmpty($alters);
         $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('claimed_by', $connection->queueSchemaColumns);
         $this->assertContains('attempts', $connection->queueSchemaColumns);
         $this->assertContains('expires_at', $connection->queueSchemaColumns);
     }
@@ -151,7 +156,7 @@ class QueueSchemaEnsureTest extends TestCase
     public function testClearCacheFallsBackWhenDeleteReturnsFalse()
     {
         $cacheManager = new FakeCacheManager();
-        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $cacheManager->store['queue_schema_claim_fields_v2'] = true;
         $cacheManager->deleteResult = false;
         $this->modx->cacheManager = $cacheManager;
         $connection = $this->modx->getConnection();
@@ -171,6 +176,7 @@ class QueueSchemaEnsureTest extends TestCase
         });
         $this->assertNotEmpty($showColumns);
         $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('claimed_by', $connection->queueSchemaColumns);
         $this->assertContains('attempts', $connection->queueSchemaColumns);
         $this->assertContains('expires_at', $connection->queueSchemaColumns);
     }
@@ -178,7 +184,7 @@ class QueueSchemaEnsureTest extends TestCase
     public function testClearCacheFallsBackWhenDeleteThrows()
     {
         $cacheManager = new FakeCacheManager();
-        $cacheManager->store['queue_schema_claim_fields'] = true;
+        $cacheManager->store['queue_schema_claim_fields_v2'] = true;
         $cacheManager->throwOnDelete = true;
         $this->modx->cacheManager = $cacheManager;
         $connection = $this->modx->getConnection();
@@ -198,6 +204,7 @@ class QueueSchemaEnsureTest extends TestCase
         });
         $this->assertNotEmpty($showColumns);
         $this->assertContains('claimed_at', $connection->queueSchemaColumns);
+        $this->assertContains('claimed_by', $connection->queueSchemaColumns);
         $this->assertContains('attempts', $connection->queueSchemaColumns);
         $this->assertContains('expires_at', $connection->queueSchemaColumns);
     }

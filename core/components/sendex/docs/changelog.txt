@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#155] Guest email is validated with `FILTER_VALIDATE_EMAIL` in the snippet, subscribe, confirm, and group paths; manager grids, combo templates, and manager error messages HTML-encode user-controlled values, closing stored XSS via guest email. `FILTER_VALIDATE_EMAIL` is stricter than the previous regex: addresses it rejects (including internationalized domains) are now refused, so use punycode for IDN emails.
 
 ### Fixed
+- [#221] Guest CSRF double-submit cookie is written with a PHP 7.2-compatible `setcookie()` signature (options array is used only on PHP 7.3+), so the no-session guest flow works on PHP 7.2.
+- [#221] Normal queue skips (missing/ineligible subscriber, plugin cancel) are logged as INFO instead of ERROR during flush, keeping MODX logs clean for expected skip paths.
+- [#221] `cron/send.php` fails with a clear error when `MODX_CONFIG_KEY` is not defined or the MODX config file is missing after loading `config.core.php`.
+- [#221] Queue claim/retry uses a per-claim owner token (`claimed_by`) so release/drop/pin SQL only affects the row still owned by the current worker.
 - [#168] `InitialSchema::bootModx` skips `config.core.php` lookup when `MODX_CORE_PATH` is already defined (core outside web root installs), and `cron/send.php` accepts the config path via the first CLI argument or `MODX_CONFIG_CORE` with a clear error if missing.
 - [#167] Upgrade migration `subscriber_unique_email` collapses duplicate `(newsletter_id, email)` rows (prefer `user_id > 0`, else `MIN(id)`), remaps `sendex_queue.subscriber_id`, then adds the unique index so 1.x guest+user pairs no longer fail `ADD UNIQUE` or leave the table without `key`.
 - [#169] Guest subscriber rows are attached only to active, non-blocked users in `resolveUserId` and `attachGuestsForUser` (OnUserActivate / OnUserSave), matching the queue eligibility gate so inactive or blocked profiles no longer steal guests that `addQueues` would skip.

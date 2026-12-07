@@ -72,7 +72,8 @@ class QueueClaimTest extends TestCase
 
         $this->assertTrue(sxQueueClaim::tryClaim($this->modx, 12));
         $this->assertCount(0, $this->modx->queues);
-        $this->assertSame(2, $this->modx->getConnection()->executeCalls);
+        // token-aware SQL + legacy SQL fallback + delete fallback
+        $this->assertSame(3, $this->modx->getConnection()->executeCalls);
     }
 
     public function testTryClaimRejectsInvalidId()
@@ -273,6 +274,54 @@ class QueueClaimTest extends TestCase
 
         $this->assertSame('smtp failed', $result);
         $this->assertCount(0, $this->modx->queues);
+    }
+
+    public function testDeliverDoesNotReleaseRowReclaimedByAnotherWorker()
+    {
+        $queue = $this->queue(30, 'race@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+
+        $result = sxQueueDeliver::send($queue, function () {
+            // Simulate worker B reclaiming the storage row after TTL expired.
+            // Keep the worker object's claimed_by stale to model raw-SQL claim.
+            $claimedAt = date('Y-m-d H:i:s');
+            $expiresAt = date('Y-m-d H:i:s', time() + 900);
+            $this->modx->queues[0]->set('claimed_by', 'worker-b-token');
+            $this->modx->queues[0]->set('claimed_at', $claimedAt);
+            $this->modx->queues[0]->set('expires_at', $expiresAt);
+
+            return 'SMTP down';
+        });
+
+        $this->assertSame('SMTP down', $result);
+        $this->assertCount(1, $this->modx->queues);
+        $row = $this->modx->queues[0];
+        $this->assertSame('worker-b-token', $row->get('claimed_by'));
+        $this->assertNotNull($row->get('claimed_at'));
+        $this->assertNotNull($row->get('expires_at'));
+    }
+
+    public function testDeliverDoesNotDropRowReclaimedByAnotherWorkerWhenMaxAttemptsReached()
+    {
+        $this->modx->options['sendex_queue_max_attempts'] = 1;
+        $queue = $this->queue(31, 'race-drop@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+
+        $result = sxQueueDeliver::send($queue, function () {
+            $claimedAt = date('Y-m-d H:i:s');
+            $expiresAt = date('Y-m-d H:i:s', time() + 900);
+            $this->modx->queues[0]->set('claimed_by', 'worker-b-token');
+            $this->modx->queues[0]->set('claimed_at', $claimedAt);
+            $this->modx->queues[0]->set('expires_at', $expiresAt);
+
+            return 'SMTP down';
+        });
+
+        $this->assertSame('SMTP down', $result);
+        $this->assertCount(1, $this->modx->queues);
+        $this->assertSame('worker-b-token', $this->modx->queues[0]->get('claimed_by'));
     }
 
     /**
