@@ -206,6 +206,7 @@ $expectedColumns = array(
         'subscriber_id' => array('type' => 'int', 'unsigned' => true, 'null' => 'NO'),
         'timestamp' => array('type' => 'timestamp', 'null' => 'NO'),
         'claimed_at' => array('type' => 'timestamp', 'null' => 'YES'),
+        'claimed_by' => array('type' => 'varchar', 'length' => 36, 'null' => 'YES'),
         'attempts' => array('type' => 'int', 'unsigned' => true, 'null' => 'NO'),
         'expires_at' => array('type' => 'timestamp', 'null' => 'YES'),
         'email_to' => array('type' => 'varchar', 'length' => 191, 'null' => 'YES', 'width_tolerant' => true),
