@@ -124,7 +124,9 @@ class sxQueueSchema
                 return;
             }
 
-            $cacheManager->set(self::$cacheKey, true, 0, self::getCacheOptions());
+            // MODX 2/3 cache managers take $var by reference.
+            $value = true;
+            $cacheManager->set(self::$cacheKey, $value, 0, self::getCacheOptions());
         } catch (Throwable $e) {
             self::logCacheError($xpdo, 'write queue schema cache', $e);
         }
@@ -209,7 +211,9 @@ class sxQueueSchema
         }
 
         try {
-            $cacheManager->set(self::$cacheKey, false, 0, $options);
+            // MODX 2/3 cache managers take $var by reference.
+            $value = false;
+            $cacheManager->set(self::$cacheKey, $value, 0, $options);
         } catch (Throwable $e) {
             // Safety path: next ensure call will re-probe when cache read fails.
         }

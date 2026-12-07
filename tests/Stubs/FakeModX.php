@@ -717,7 +717,7 @@ class FakeModX extends modX
         if ($fields !== array()) {
             $out = array();
             foreach ($fields as $field) {
-                $out[] = $alias . '.' . $field;
+                $out[] = $alias . '.' . $field . ($prefix !== '' ? ' AS ' . $prefix . $field : '');
             }
 
             return implode(', ', $out);
@@ -783,6 +783,15 @@ class FakeModX extends modX
         }
 
         return $this->fakeConnection;
+    }
+
+    /**
+     * @param string $sql
+     * @return FakePdoStatement
+     */
+    public function prepare($sql)
+    {
+        return $this->getConnection()->prepare($sql);
     }
 
     /**
