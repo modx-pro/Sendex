@@ -55,6 +55,7 @@
         <field key="subscriber_id" dbtype="int" precision="10" phptype="integer" attributes="unsigned" null="false" default="0" />
         <field key="timestamp" dbtype="timestamp" phptype="timestamp" null="false" default="CURRENT_TIMESTAMP" />
         <field key="claimed_at" dbtype="timestamp" phptype="timestamp" null="true" default="NULL" />
+        <field key="claimed_by" dbtype="varchar" precision="36" phptype="string" null="true" default="" />
         <field key="attempts" dbtype="int" precision="10" phptype="integer" attributes="unsigned" null="false" default="0" />
         <field key="expires_at" dbtype="timestamp" phptype="timestamp" null="true" default="NULL" />
 

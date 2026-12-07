@@ -84,7 +84,9 @@ class FakePdoStatement
 
         if (
             stripos($this->sql, 'UPDATE ') === 0
-            && strpos($this->sql, 'SET claimed_at = NULL, expires_at = NULL') !== false
+            && strpos($this->sql, 'claimed_at = NULL') !== false
+            && strpos($this->sql, 'expires_at = NULL') !== false
+            && strpos($this->sql, 'expires_at = ?') === false
         ) {
             $this->affectedRows = $this->releaseClaimRow($values);
 
@@ -93,7 +95,19 @@ class FakePdoStatement
 
         if (
             stripos($this->sql, 'UPDATE ') === 0
-            && strpos($this->sql, 'SET claimed_at = NULL, expires_at = ?') !== false
+            && strpos($this->sql, 'SET expires_at = NULL') !== false
+            && strpos($this->sql, 'claimed_at = NULL') === false
+            && strpos($this->sql, 'claimed_by = ?') !== false
+        ) {
+            $this->affectedRows = $this->pinClaimRowByToken($values);
+
+            return true;
+        }
+
+        if (
+            stripos($this->sql, 'UPDATE ') === 0
+            && strpos($this->sql, 'claimed_at = NULL') !== false
+            && strpos($this->sql, 'expires_at = ?') !== false
         ) {
             $this->affectedRows = $this->releaseClaimRowWithBackoff($values);
 
@@ -191,6 +205,34 @@ class FakePdoStatement
         return false;
     }
 
+
+    /**
+     * @param array $values
+     * @return int
+     */
+    private function pinClaimRowByToken(array $values)
+    {
+        $id = isset($values[0]) ? (int) $values[0] : 0;
+        $token = isset($values[1]) ? (string) $values[1] : '';
+        if ($id <= 0) {
+            return 0;
+        }
+
+        foreach ($this->modx->queues as $queue) {
+            if ((int) $queue->get('id') !== $id) {
+                continue;
+            }
+            $current = (string) $queue->get('claimed_by');
+            if ($token !== '' && $current !== '' && $current !== $token) {
+                return 0;
+            }
+            $queue->set('expires_at', null);
+            $this->syncStorageRow($queue);
+            return 1;
+        }
+
+        return 0;
+    }
     /**
      * @return void
      */
@@ -198,6 +240,9 @@ class FakePdoStatement
     {
         if (strpos($this->sql, '`claimed_at`') !== false && !in_array('claimed_at', $this->connection->queueSchemaColumns, true)) {
             $this->connection->queueSchemaColumns[] = 'claimed_at';
+        }
+        if (strpos($this->sql, '`claimed_by`') !== false && !in_array('claimed_by', $this->connection->queueSchemaColumns, true)) {
+            $this->connection->queueSchemaColumns[] = 'claimed_by';
         }
         if (strpos($this->sql, '`attempts`') !== false && !in_array('attempts', $this->connection->queueSchemaColumns, true)) {
             $this->connection->queueSchemaColumns[] = 'attempts';
@@ -214,6 +259,7 @@ class FakePdoStatement
     private function deleteQueueRow(array $values)
     {
         $id = isset($values[0]) ? (int) $values[0] : 0;
+        $token = (strpos($this->sql, 'claimed_by = ?') !== false && isset($values[1])) ? (string) $values[1] : '';
         if ($id <= 0) {
             return 0;
         }
@@ -221,6 +267,12 @@ class FakePdoStatement
         foreach ($this->modx->queues as $index => $queue) {
             if ((int) $queue->get('id') !== $id) {
                 continue;
+            }
+            if ($token !== '') {
+                $current = (string) $queue->get('claimed_by');
+                if ($current !== '' && $current !== $token) {
+                    return 0;
+                }
             }
 
             unset($this->modx->queues[$index]);
@@ -238,7 +290,9 @@ class FakePdoStatement
      */
     private function claimQueueRow(array $values)
     {
-        $id = isset($values[0]) ? (int) $values[0] : 0;
+        $hasToken = strpos($this->sql, 'claimed_by = ?') !== false;
+        $id = $hasToken ? (isset($values[1]) ? (int) $values[1] : 0) : (isset($values[0]) ? (int) $values[0] : 0);
+        $token = $hasToken ? (isset($values[0]) ? (string) $values[0] : '') : '';
         if ($id <= 0) {
             return 0;
         }
@@ -258,6 +312,9 @@ class FakePdoStatement
             }
 
             $queue->set('claimed_at', date('Y-m-d H:i:s'));
+            if ($hasToken) {
+                $queue->set('claimed_by', $token);
+            }
             $queue->set('attempts', ((int) $queue->get('attempts')) + 1);
             $queue->set('expires_at', date('Y-m-d H:i:s', time() + 900));
             $this->syncStorageRow($queue);
@@ -275,6 +332,7 @@ class FakePdoStatement
     private function releaseClaimRow(array $values)
     {
         $id = isset($values[0]) ? (int) $values[0] : 0;
+        $token = (strpos($this->sql, 'claimed_by = ?') !== false && isset($values[1])) ? (string) $values[1] : '';
         if ($id <= 0) {
             return 0;
         }
@@ -283,8 +341,15 @@ class FakePdoStatement
             if ((int) $queue->get('id') !== $id) {
                 continue;
             }
+            if ($token !== '') {
+                $current = (string) $queue->get('claimed_by');
+                if ($current !== '' && $current !== $token) {
+                    return 0;
+                }
+            }
 
             $queue->set('claimed_at', null);
+            $queue->set('claimed_by', null);
             $queue->set('expires_at', null);
             $this->syncStorageRow($queue);
 
@@ -302,6 +367,7 @@ class FakePdoStatement
     {
         $expiresAt = isset($values[0]) ? (string) $values[0] : null;
         $id = isset($values[1]) ? (int) $values[1] : 0;
+        $token = (strpos($this->sql, 'claimed_by = ?') !== false && isset($values[2])) ? (string) $values[2] : '';
         if ($id <= 0) {
             return 0;
         }
@@ -310,8 +376,15 @@ class FakePdoStatement
             if ((int) $queue->get('id') !== $id) {
                 continue;
             }
+            if ($token !== '') {
+                $current = (string) $queue->get('claimed_by');
+                if ($current !== '' && $current !== $token) {
+                    return 0;
+                }
+            }
 
             $queue->set('claimed_at', null);
+            $queue->set('claimed_by', null);
             $queue->set('expires_at', $expiresAt);
             $this->syncStorageRow($queue);
 

@@ -25,12 +25,13 @@ class sxQueueDeliver
             return false;
         }
         $claimStrategy = sxQueueClaim::lastStrategy();
+        $claimToken = sxQueueClaim::lastClaimToken();
         $snapshot = self::queueSnapshot($queue);
 
         $result = call_user_func($sendMail, $queue);
         if ($result === true) {
             if ($claimStrategy === 'lease') {
-                self::dropQueueRow($queue);
+                self::dropQueueRow($queue, $xpdo, $claimToken);
             }
             return true;
         }
@@ -38,7 +39,7 @@ class sxQueueDeliver
         // Plugin skip or soft abort: consume queue row, no retry.
         if ($result === false) {
             if ($claimStrategy === 'lease') {
-                self::dropQueueRow($queue);
+                self::dropQueueRow($queue, $xpdo, $claimToken);
             }
             return false;
         }
@@ -46,7 +47,7 @@ class sxQueueDeliver
         $requeueFailed = false;
         $droppedByLimit = false;
         if ($claimStrategy === 'lease') {
-            $releaseResult = self::releaseOrDropForRetry($queue, $xpdo);
+            $releaseResult = self::releaseOrDropForRetry($queue, $xpdo, $claimToken);
             $droppedByLimit = ($releaseResult === 'dropped');
         } else {
             $maxAttempts = self::maxAttempts($xpdo);
@@ -92,10 +93,34 @@ class sxQueueDeliver
 
     /**
      * @param object $queue
+     * @param object|null $xpdo
+     * @param string $claimToken
      * @return void
      */
-    private static function dropQueueRow($queue)
+    private static function dropQueueRow($queue, $xpdo = null, $claimToken = '')
     {
+        $claimToken = is_string($claimToken) ? $claimToken : '';
+        $id = (int) $queue->get('id');
+        if ($claimToken !== '' && is_object($xpdo)) {
+            $deleted = self::deleteRowByToken($xpdo, $id, $claimToken);
+            if ($deleted === true) {
+                return;
+            }
+            // SQL error or ownership mismatch: only pin if we can still prove ownership.
+            if (self::pinClaimAsConsumedByToken($xpdo, $id, $claimToken)) {
+                return;
+            }
+            // Unknown state: avoid touching a row that may have been reclaimed.
+            if (method_exists($xpdo, 'log')) {
+                $xpdo->log(
+                    defined('xPDO::LOG_LEVEL_WARN') ? constant('xPDO::LOG_LEVEL_WARN') : 2,
+                    '[Sendex] Queue row was not deleted/pinned after send (may be reclaimed or DB error): id='
+                    . $id . ', claim_token=' . $claimToken
+                );
+            }
+            return;
+        }
+
         if (!method_exists($queue, 'remove')) {
             return;
         }
@@ -112,11 +137,85 @@ class sxQueueDeliver
     }
 
     /**
+     * @param object $xpdo
+     * @param int $id
+     * @param string $claimToken
+     * @return bool|null true deleted, false SQL error, null not deleted/not owned
+     */
+    private static function deleteRowByToken($xpdo, $id, $claimToken)
+    {
+        if ($id <= 0 || $claimToken === '' || !method_exists($xpdo, 'getConnection') || !method_exists($xpdo, 'getTableName')) {
+            return null;
+        }
+        $connection = $xpdo->getConnection();
+        if (!is_object($connection) || !method_exists($connection, 'prepare')) {
+            return null;
+        }
+        $table = (string) $xpdo->getTableName('sxQueue');
+        if ($table === '') {
+            return null;
+        }
+        $stmt = $connection->prepare(
+            'DELETE FROM ' . $table . ' WHERE id = ? AND (claimed_by = ? OR claimed_by IS NULL OR claimed_by = \'\')'
+        );
+        if (!$stmt) {
+            return false;
+        }
+        if (!$stmt->execute(array($id, $claimToken))) {
+            return false;
+        }
+
+        if (method_exists($stmt, 'rowCount')) {
+            return ((int) $stmt->rowCount() > 0) ? true : null;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param object $xpdo
+     * @param int $id
+     * @param string $claimToken
+     * @return bool
+     */
+    private static function pinClaimAsConsumedByToken($xpdo, $id, $claimToken)
+    {
+        if ($id <= 0 || $claimToken === '' || !method_exists($xpdo, 'getConnection') || !method_exists($xpdo, 'getTableName')) {
+            return false;
+        }
+        $connection = $xpdo->getConnection();
+        if (!is_object($connection) || !method_exists($connection, 'prepare')) {
+            return false;
+        }
+        $table = (string) $xpdo->getTableName('sxQueue');
+        if ($table === '') {
+            return false;
+        }
+        $stmt = $connection->prepare(
+            'UPDATE ' . $table
+            . ' SET expires_at = NULL'
+            . ' WHERE id = ? AND (claimed_by = ? OR claimed_by IS NULL OR claimed_by = \'\')'
+        );
+        if (!$stmt || !$stmt->execute(array($id, $claimToken))) {
+            return false;
+        }
+
+        return !method_exists($stmt, 'rowCount') || (int) $stmt->rowCount() > 0;
+    }
+
+    /**
      * @param object $queue
      * @return void
      */
-    private static function releaseClaimForRetry($queue)
+    private static function releaseClaimForRetry($queue, $claimToken = '')
     {
+        $claimToken = is_string($claimToken) ? $claimToken : '';
+        if ($claimToken !== '') {
+            // Token-owned rows must not be released via unscoped ORM save().
+            self::forceReleaseClaimViaSql($queue, $claimToken);
+            return;
+        }
+
         if (!method_exists($queue, 'toArray') || !method_exists($queue, 'set') || !method_exists($queue, 'save')) {
             return;
         }
@@ -128,18 +227,22 @@ class sxQueueDeliver
         if (array_key_exists('expires_at', $data)) {
             $queue->set('expires_at', null);
         }
+        if (array_key_exists('claimed_by', $data)) {
+            $queue->set('claimed_by', null);
+        }
         if ($queue->save() !== false) {
             return;
         }
 
-        self::forceReleaseClaimViaSql($queue);
+        self::forceReleaseClaimViaSql($queue, $claimToken);
     }
 
     /**
      * @param object $queue
+     * @param string $claimToken
      * @return void
      */
-    private static function forceReleaseClaimViaSql($queue)
+    private static function forceReleaseClaimViaSql($queue, $claimToken = '')
     {
         $xpdo = isset($queue->xpdo) ? $queue->xpdo : null;
         if (
@@ -160,11 +263,28 @@ class sxQueueDeliver
             return;
         }
 
+        $claimToken = is_string($claimToken) ? $claimToken : '';
+        $id = (int) $queue->get('id');
+        if ($claimToken !== '') {
+            $stmt = $connection->prepare(
+                'UPDATE ' . $table
+                . ' SET claimed_at = NULL, claimed_by = NULL, expires_at = NULL'
+                . ' WHERE id = ? AND (claimed_by = ? OR claimed_by IS NULL OR claimed_by = \'\')'
+            );
+            if ($stmt && $stmt->execute(array($id, $claimToken))) {
+                return;
+            }
+            // Fall through to legacy SQL only when schema mismatch is confirmed.
+            if (!self::hasLegacySchemaError($stmt, $connection)) {
+                return;
+            }
+        }
+
         $stmt = $connection->prepare(
             'UPDATE ' . $table . ' SET claimed_at = NULL, expires_at = NULL WHERE id = ?'
         );
         if ($stmt) {
-            $stmt->execute(array((int) $queue->get('id')));
+            $stmt->execute(array($id));
         }
     }
 
@@ -309,32 +429,47 @@ class sxQueueDeliver
     /**
      * @param object $queue
      * @param object $xpdo
+     * @param string $claimToken
      * @return string released|dropped
      */
-    private static function releaseOrDropForRetry($queue, $xpdo)
+    private static function releaseOrDropForRetry($queue, $xpdo, $claimToken = '')
     {
         $maxAttempts = self::maxAttempts($xpdo);
         $id = (int) $queue->get('id');
         $attempts = self::readAttempts($xpdo, $queue);
+        $claimToken = is_string($claimToken) ? $claimToken : '';
 
         if ($maxAttempts > 0 && $attempts >= $maxAttempts) {
             self::logMaxAttempts($xpdo, $queue, $attempts, $maxAttempts);
-            self::dropQueueRow($queue);
+            self::dropQueueRow($queue, $xpdo, $claimToken);
 
             return 'dropped';
         }
 
         $delay = self::backoffSeconds($attempts);
-        if (self::releaseClaimWithBackoffSql($xpdo, $id, $delay)) {
+        if (self::releaseClaimWithBackoffSql($xpdo, $id, $delay, $claimToken)) {
             if (method_exists($queue, 'set')) {
                 $queue->set('claimed_at', null);
                 $queue->set('expires_at', date('Y-m-d H:i:s', time() + $delay));
+                $queue->set('claimed_by', null);
             }
 
             return 'released';
         }
 
-        self::releaseClaimForRetry($queue);
+        if ($claimToken !== '') {
+            if (method_exists($xpdo, 'log')) {
+                $xpdo->log(
+                    defined('xPDO::LOG_LEVEL_WARN') ? constant('xPDO::LOG_LEVEL_WARN') : 2,
+                    '[Sendex] Queue row was not released after send failure (may be reclaimed or DB error): id='
+                    . $id . ', claim_token=' . $claimToken
+                );
+            }
+
+            return 'released';
+        }
+
+        self::releaseClaimForRetry($queue, $claimToken);
 
         return 'released';
     }
@@ -409,9 +544,10 @@ class sxQueueDeliver
      * @param object $xpdo
      * @param int $id
      * @param int $delaySeconds
+     * @param string $claimToken
      * @return bool
      */
-    private static function releaseClaimWithBackoffSql($xpdo, $id, $delaySeconds)
+    private static function releaseClaimWithBackoffSql($xpdo, $id, $delaySeconds, $claimToken = '')
     {
         if (!is_object($xpdo) || !method_exists($xpdo, 'getConnection') || !method_exists($xpdo, 'getTableName')) {
             return false;
@@ -429,6 +565,26 @@ class sxQueueDeliver
 
         $delaySeconds = max(0, (int) $delaySeconds);
         $expiresAt = date('Y-m-d H:i:s', time() + $delaySeconds);
+        $claimToken = is_string($claimToken) ? $claimToken : '';
+
+        if ($claimToken !== '') {
+            $stmt = $connection->prepare(
+                'UPDATE ' . $table
+                . ' SET claimed_at = NULL, claimed_by = NULL, expires_at = ?'
+                . ' WHERE id = ? AND (claimed_by = ? OR claimed_by IS NULL OR claimed_by = \'\')'
+            );
+            if ($stmt && $stmt->execute(array($expiresAt, $id, $claimToken))) {
+                if (method_exists($stmt, 'rowCount') && (int) $stmt->rowCount() === 0) {
+                    return false;
+                }
+                return true;
+            }
+            // Fall through to legacy SQL only when schema mismatch is confirmed.
+            if (!self::hasLegacySchemaError($stmt, $connection)) {
+                return false;
+            }
+        }
+
         $stmt = $connection->prepare(
             'UPDATE ' . $table . ' SET claimed_at = NULL, expires_at = ? WHERE id = ?'
         );
@@ -437,6 +593,33 @@ class sxQueueDeliver
         }
 
         return true;
+    }
+
+    /**
+     * @param object $statement
+     * @param object $connection
+     * @return bool
+     */
+    private static function hasLegacySchemaError($statement, $connection)
+    {
+        $sources = array($statement, $connection);
+        foreach ($sources as $source) {
+            if (!is_object($source) || !method_exists($source, 'errorInfo')) {
+                continue;
+            }
+
+            $info = $source->errorInfo();
+            $code = isset($info[0]) ? (string) $info[0] : '';
+            $message = isset($info[2]) ? strtolower((string) $info[2]) : '';
+            if ($code === '42S22' || $code === '42S02') {
+                return true;
+            }
+            if (strpos($message, 'unknown column') !== false || strpos($message, 'no such column') !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

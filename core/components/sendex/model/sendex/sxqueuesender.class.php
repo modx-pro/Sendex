@@ -81,7 +81,7 @@ class sxQueueSender
                         ? $xpdo->lexicon('sendex_queue_send_skipped')
                         : 'sendex_queue_send_skipped';
                     $xpdo->log(
-                        self::logLevelError(),
+                        self::logLevelInfo(),
                         '[Sendex] queue id ' . $queue->get('id') . ': ' . $skipMessage
                     );
                 }
@@ -201,5 +201,20 @@ class sxQueueSender
         }
 
         return 3;
+    }
+
+    /**
+     * @return int
+     */
+    protected static function logLevelInfo()
+    {
+        if (class_exists('modX', false) && defined('modX::LOG_LEVEL_INFO')) {
+            return constant('modX::LOG_LEVEL_INFO');
+        }
+        if (defined('xPDO::LOG_LEVEL_INFO')) {
+            return constant('xPDO::LOG_LEVEL_INFO');
+        }
+
+        return 4;
     }
 }

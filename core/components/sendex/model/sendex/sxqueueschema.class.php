@@ -20,7 +20,7 @@ class sxQueueSchema
     /**
      * @var string
      */
-    private static $cacheKey = 'queue_schema_claim_fields';
+    private static $cacheKey = 'queue_schema_claim_fields_v2';
 
     /**
      * @var string
@@ -253,6 +253,9 @@ class sxQueueSchema
         if (!isset($columns['claimed_at'])) {
             $alters[] = 'ADD COLUMN `claimed_at` TIMESTAMP NULL DEFAULT NULL';
         }
+        if (!isset($columns['claimed_by'])) {
+            $alters[] = "ADD COLUMN `claimed_by` VARCHAR(36) NULL DEFAULT ''";
+        }
         if (!isset($columns['attempts'])) {
             $alters[] = 'ADD COLUMN `attempts` INT(10) UNSIGNED NOT NULL DEFAULT 0';
         }
@@ -273,7 +276,7 @@ class sxQueueSchema
             $retry = self::listColumns($xpdo, $table);
             if (
                 is_array($retry)
-                && isset($retry['claimed_at'], $retry['attempts'], $retry['expires_at'])
+                && isset($retry['claimed_at'], $retry['claimed_by'], $retry['attempts'], $retry['expires_at'])
             ) {
                 self::markEnsured($xpdo);
 
