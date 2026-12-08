@@ -22,3 +22,7 @@ $_lang['setting_sendex_unsubscribe_require_confirm_desc'] = 'Если включ
     . 'На one-click отписку (RFC 8058), которую присылают почтовые клиенты, не влияет.';
 $_lang['setting_sendex_queue_max_attempts'] = 'Максимум попыток отправки письма из очереди';
 $_lang['setting_sendex_queue_max_attempts_desc'] = 'Сколько раз cron может повторить отправку одного письма после ошибки. 0 отключает лимит (не рекомендуется). После исчерпания попыток письмо удаляется из очереди с записью в лог.';
+$_lang['setting_sendex_queue_limit'] = 'Размер пакета очереди';
+$_lang['setting_sendex_queue_limit_desc'] = 'Сколько писем из очереди обрабатывает cron или один пакет отправки из менеджера. По умолчанию 100.';
+$_lang['setting_sendex_unsubscribe_page'] = 'Страница отписки';
+$_lang['setting_sendex_unsubscribe_page_desc'] = 'ID ресурса, который обрабатывает ссылки отписки. 0 — использовать стартовую страницу сайта.';

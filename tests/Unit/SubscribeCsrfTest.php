@@ -38,6 +38,15 @@ class SubscribeCsrfTest extends TestCase
         $this->assertTrue(TestableSubscribeCsrf::isRequired($this->modx, array()));
     }
 
+    public function testEmptySnippetOverrideFallsBackToSetting()
+    {
+        $this->modx->options['sendex_csrf_protect'] = false;
+
+        $this->assertFalse(TestableSubscribeCsrf::isRequired($this->modx, array('csrfProtect' => '')));
+        $this->assertFalse(TestableSubscribeCsrf::isRequired($this->modx, array('csrfProtect' => '0')));
+        $this->assertTrue(TestableSubscribeCsrf::isRequired($this->modx, array('csrfProtect' => '1')));
+    }
+
     public function testSessionTokenRoundTrip()
     {
         TestableSubscribeCsrf::$sessionActive = true;

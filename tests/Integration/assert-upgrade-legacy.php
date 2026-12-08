@@ -163,6 +163,8 @@ $settings = array(
     'sendex_confirm_rate_limit',
     'sendex_hide_export_button',
     'sendex_queue_max_attempts',
+    'sendex_queue_limit',
+    'sendex_unsubscribe_page',
 );
 foreach ($settings as $key) {
     $value = it_scalar(

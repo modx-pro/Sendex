@@ -45,6 +45,18 @@ $tmp = [
         'key'   => 'sendex_queue_max_attempts',
         'area'  => 'sendex_main',
     ),
+    'queue_limit'        => array(
+        'xtype' => 'numberfield',
+        'value' => 100,
+        'key'   => 'sendex_queue_limit',
+        'area'  => 'sendex_main',
+    ),
+    'unsubscribe_page'   => array(
+        'xtype' => 'numberfield',
+        'value' => 0,
+        'key'   => 'sendex_unsubscribe_page',
+        'area'  => 'sendex_main',
+    ),
 ];
 
 foreach ($tmp as $k => $v) {
