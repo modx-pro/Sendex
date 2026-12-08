@@ -25,6 +25,8 @@ require_once __DIR__ . '/Stubs/FakePdoConnection.php';
 require_once __DIR__ . '/Stubs/FakePdoStatement.php';
 require_once __DIR__ . '/Stubs/modProcessor.php';
 require_once __DIR__ . '/Stubs/modObjectProcessor.php';
+require_once __DIR__ . '/Stubs/modObjectCreateProcessor.php';
+require_once __DIR__ . '/Stubs/modObjectUpdateProcessor.php';
 require_once __DIR__ . '/Stubs/modRequest.php';
 
 require_once dirname(__DIR__) . '/core/components/sendex/model/sendex/sxnewsletter.class.php';

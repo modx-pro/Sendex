@@ -71,8 +71,10 @@ Ext.extend(Sendex.grid.Newsletters,MODx.grid.Grid,Ext.apply({
 
     ,_renderImage: function(val,cell,row) {
         if (!val) {return '';}
-        else if (val.substr(0,1) != '/') {
-            val = '/' + val;
+        if (!/^(https?:)?\/\//.test(val) && val.substr(0,1) != '/') {
+            var base = MODx.config.base_url || '/';
+            if (base.substr(-1) != '/') { base += '/'; }
+            val = base + val;
         }
 
         return '<img src="' + Sendex.utils.escapeHtmlAttr(val) + '" alt="" height="50" />';
@@ -127,6 +129,7 @@ Ext.extend(Sendex.grid.Newsletters,MODx.grid.Grid,Ext.apply({
                         }
                     });
                     this.windows.updateNewsletter.fp.getForm().reset();
+                    this.windows.updateNewsletter.fp.getForm().trackResetOnLoad = true;
                     this.windows.updateNewsletter.fp.getForm().setValues(r.object);
                     this.windows.updateNewsletter.show(e.target);
                 },scope:this}
@@ -207,8 +210,8 @@ Sendex.window.CreateNewsletter = function(config) {
         ,url: Sendex.config.connector_url
         ,action: 'mgr/newsletter/create'
         ,fields: [
-            {xtype: 'textfield',fieldLabel: _('sendex_newsletter_name'),name: 'name',id: 'sendex-'+this.ident+'-name',anchor: '100%'}
-            ,{xtype: 'modx-combo-template',fieldLabel: _('sendex_newsletter_template'),name: 'template',id: 'sendex-'+this.ident+'-template',anchor: '100%'}
+            {xtype: 'textfield',fieldLabel: _('sendex_newsletter_name'),name: 'name',id: 'sendex-'+this.ident+'-name',anchor: '100%',maxLength: 100}
+            ,{xtype: 'modx-combo-template',editable:false,fieldLabel: _('sendex_newsletter_template'),name: 'template',id: 'sendex-'+this.ident+'-template',anchor: '100%'}
             ,{
                 layout:'column'
                 ,border: false
@@ -221,7 +224,7 @@ Sendex.window.CreateNewsletter = function(config) {
                     ,style: {margin: '0 10px 0 0'}
                     ,items: [
                         {xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_subject'),name: 'email_subject',id: 'sendex-'+this.ident+'-email_subject',anchor: '100%'}
-                        ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_reply'),name: 'email_reply',id: 'sendex-'+this.ident+'-email_reply',anchor: '100%'}
+                        ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_reply'),name: 'email_reply',id: 'sendex-'+this.ident+'-email_reply',anchor: '100%',vtype: 'email'}
                         ,{xtype: 'combo-boolean',fieldLabel: _('sendex_newsletter_active'),name: 'active',hiddenName: 'active',id: 'sendex-'+this.ident+'-active',anchor: '50%'}
                     ]
                 },{
@@ -231,7 +234,7 @@ Sendex.window.CreateNewsletter = function(config) {
                     ,border:false
                     ,style: {margin: 0}
                     ,items: [
-                        {xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_from'),name: 'email_from',id: 'sendex-'+this.ident+'-email_from',anchor: '100%'}
+                        {xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_from'),name: 'email_from',id: 'sendex-'+this.ident+'-email_from',anchor: '100%',vtype: 'email'}
                         ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_from_name'),name: 'email_from_name',id: 'sendex-'+this.ident+'-email_from_name',anchor: '100%'}
                         ,{xtype: 'modx-combo-browser',fieldLabel: _('sendex_newsletter_image'),name: 'image',id: 'sendex-'+this.ident+'-image',anchor: '100%'}
                     ]
@@ -273,8 +276,8 @@ Sendex.window.UpdateNewsletter = function(config) {
                 ,cls: MODx.modx23 ? '' : 'main-wrapper'
                 ,items: [
                     {xtype: 'hidden',name: 'id',id: 'sendex-'+this.ident+'-id'}
-                    ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_name'),name: 'name',id: 'sendex-'+this.ident+'-name',anchor: '100%'}
-                    ,{xtype: 'modx-combo-template',editable:true,fieldLabel: _('sendex_newsletter_template'),name: 'template',id: 'sendex-'+this.ident+'-template',anchor: '100%'}
+                    ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_name'),name: 'name',id: 'sendex-'+this.ident+'-name',anchor: '100%',maxLength: 100}
+                    ,{xtype: 'modx-combo-template',editable:false,fieldLabel: _('sendex_newsletter_template'),name: 'template',id: 'sendex-'+this.ident+'-template',anchor: '100%'}
                     ,{
                         layout:'column'
                         ,border: false
@@ -287,7 +290,7 @@ Sendex.window.UpdateNewsletter = function(config) {
                             ,style: {margin: '0 10px 0 0'}
                             ,items: [
                                 {xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_subject'),name: 'email_subject',id: 'sendex-'+this.ident+'-email_subject',anchor: '100%'}
-                                ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_reply'),name: 'email_reply',id: 'sendex-'+this.ident+'-email_reply',anchor: '100%'}
+                                ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_reply'),name: 'email_reply',id: 'sendex-'+this.ident+'-email_reply',anchor: '100%',vtype: 'email'}
                                 ,{xtype: 'combo-boolean',fieldLabel: _('sendex_newsletter_active'),name: 'active',hiddenName: 'active',id: 'sendex-'+this.ident+'-active',anchor: '50%'}
                             ]
                         },{
@@ -297,7 +300,7 @@ Sendex.window.UpdateNewsletter = function(config) {
                             ,border:false
                             ,style: {margin: 0}
                             ,items: [
-                                {xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_from'),name: 'email_from',id: 'sendex-'+this.ident+'-email_from',anchor: '100%'}
+                                {xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_from'),name: 'email_from',id: 'sendex-'+this.ident+'-email_from',anchor: '100%',vtype: 'email'}
                                 ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_email_from_name'),name: 'email_from_name',id: 'sendex-'+this.ident+'-email_from_name',anchor: '100%'}
                                 ,{xtype: 'modx-combo-browser',fieldLabel: _('sendex_newsletter_image'),name: 'image',id: 'sendex-'+this.ident+'-image',anchor: '100%'}
                             ]
@@ -334,6 +337,10 @@ Sendex.window.UpdateNewsletter = function(config) {
 };
 Ext.extend(Sendex.window.UpdateNewsletter,MODx.Window,{
     sendToSubscribers: function() {
+        if (this.fp.getForm().isDirty()) {
+            Ext.Msg.alert(_('sendex_newsletter_send'), _('sendex_newsletter_save_first'));
+            return;
+        }
         const field = this.fp.getForm().findField('id');
         const id = field ? field.getValue() : 0;
         if (!id) {

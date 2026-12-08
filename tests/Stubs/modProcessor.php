@@ -22,6 +22,14 @@ class modProcessor
     }
 
     /**
+     * @return array
+     */
+    public function getProperties()
+    {
+        return $this->properties;
+    }
+
+    /**
      * @param string $key
      * @param mixed $default
      *
