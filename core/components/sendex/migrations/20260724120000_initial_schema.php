@@ -41,39 +41,16 @@ class InitialSchema extends AbstractMigration
     }
 
     /**
-     * @return modX
+     * @return object
      */
     protected function bootModx()
     {
-        require_once dirname(__DIR__) . '/model/sendex/sxmodxconfigpath.class.php';
-
-        if (!sxModxConfigPath::corePathDefined()) {
-            $env = getenv('MODX_CONFIG_CORE');
-            $modxConfigPath = sxModxConfigPath::resolveConfigCoreFile(
-                null,
-                dirname(__FILE__, 5) . '/config.core.php',
-                ($env !== false && $env !== '') ? $env : null
-            );
-            if ($modxConfigPath === null) {
-                throw new RuntimeException(
-                    'MODX_CORE_PATH is not defined and config.core.php was not found'
-                    . ' (set MODX_CONFIG_CORE or place config.core.php next to the web root)'
-                );
-            }
-            require_once $modxConfigPath;
+        if (!class_exists('sxModxBoot', false)) {
+            require_once dirname(__DIR__) . '/model/sendex/sxmodxboot.class.php';
         }
 
-        if (!sxModxConfigPath::corePathDefined()) {
-            throw new RuntimeException('MODX_CORE_PATH not defined');
-        }
-
-        if (!class_exists('modX')) {
-            require_once MODX_CORE_PATH . 'model/modx/modx.class.php';
-        }
-
-        $modx = new modX();
-        $modx->initialize('mgr');
-
-        return $modx;
+        return sxModxBoot::boot(null, array(
+            'default_config_core' => dirname(__FILE__, 5) . '/config.core.php',
+        ));
     }
 }

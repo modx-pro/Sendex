@@ -88,20 +88,32 @@ class ModxConfigPathTest extends TestCase
         $this->assertSame($this->defaultFile, $resolved);
     }
 
-    public function testBootModxChecksCorePathBeforeDefaultConfigLookup(): void
+    public function testBootHelperChecksCorePathBeforeConfigLookup(): void
     {
         $source = file_get_contents(
-            dirname(__DIR__, 2) . '/core/components/sendex/migrations/20260724120000_initial_schema.php'
+            dirname(__DIR__, 2) . '/core/components/sendex/model/sendex/sxmodxboot.class.php'
         );
-        $methodPos = strpos($source, 'function bootModx');
+        $methodPos = strpos($source, 'public static function boot');
         $this->assertNotFalse($methodPos);
         $boot = substr($source, $methodPos);
 
         $coreCheckPos = strpos($boot, 'sxModxConfigPath::corePathDefined');
-        $dirnamePos = strpos($boot, "dirname(__FILE__, 5)");
+        $resolvePos = strpos($boot, 'resolveConfigCoreFile');
         $this->assertNotFalse($coreCheckPos);
-        $this->assertNotFalse($dirnamePos);
-        $this->assertLessThan($dirnamePos, $coreCheckPos);
+        $this->assertNotFalse($resolvePos);
+        $this->assertLessThan($resolvePos, $coreCheckPos);
+    }
+
+    public function testInitialMigrationDelegatesToBootHelper(): void
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/migrations/20260724120000_initial_schema.php'
+        );
+
+        $this->assertStringContainsString('sxModxBoot::boot', $source);
+        $this->assertStringContainsString('dirname(__FILE__, 5)', $source);
+        $this->assertStringNotContainsString('new modX()', $source);
+        $this->assertStringNotContainsString('model/modx/modx.class.php', $source);
     }
 
     public function testCronResolvesConfigViaHelperAndDocumentsError(): void
@@ -111,6 +123,7 @@ class ModxConfigPathTest extends TestCase
         );
 
         $this->assertStringContainsString('sxModxConfigPath', $source);
+        $this->assertStringContainsString('sxModxBoot::boot', $source);
         $this->assertStringContainsString('MODX_CONFIG_CORE', $source);
         $this->assertStringContainsString('MODX_CONFIG_KEY', $source);
         $this->assertStringContainsString('$argv[1]', $source);

@@ -17,11 +17,10 @@ $sources = array(
 );
 unset($root);
 
-require MODX_CORE_PATH . 'model/modx/modx.class.php';
+require_once $sources['source_core'] . '/model/sendex/sxmodxboot.class.php';
 require $sources['build'] . '/includes/functions.php';
 
-$modx = new modX();
-$modx->initialize('mgr');
+$modx = sxModxBoot::boot();
 $modx->getService('error', 'error.modError');
 $modx->setLogLevel(modX::LOG_LEVEL_INFO);
 $modx->setLogTarget(XPDO_CLI_MODE ? 'ECHO' : 'HTML');

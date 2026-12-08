@@ -20,6 +20,17 @@ class BuildTransportModx3ContractTest extends TestCase
         $this->assertStringContainsString("{assets_path}components/", $source);
     }
 
+    public function testBuildScriptsBootModxThroughSharedHelper()
+    {
+        foreach (array('_build/build.transport.php', '_build/build.model.php') as $file) {
+            $source = file_get_contents($this->root . '/' . $file);
+
+            $this->assertStringContainsString('sxModxBoot::boot()', $source, $file);
+            $this->assertStringNotContainsString('model/modx/modx.class.php', $source, $file);
+            $this->assertStringNotContainsString('new modX()', $source, $file);
+        }
+    }
+
     public function testBuildTransportRegistersNamespaceWithAssetsPath()
     {
         $source = file_get_contents($this->root . '/_build/build.transport.php');

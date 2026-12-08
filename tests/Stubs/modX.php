@@ -15,6 +15,21 @@ class modX
     /** @var array<string,mixed> */
     public $placeholders = array();
 
+    /** @var string|null */
+    public $initializedContext;
+
+    /**
+     * @param string $contextKey
+     * @param array|null $options
+     * @return bool
+     */
+    public function initialize($contextKey = 'web', $options = null)
+    {
+        $this->initializedContext = $contextKey;
+
+        return true;
+    }
+
     /**
      * @param array|object $subject
      * @param string $prefix
