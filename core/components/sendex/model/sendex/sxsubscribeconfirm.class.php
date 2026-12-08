@@ -132,4 +132,51 @@ class sxSubscribeConfirm
             'hash'   => $response,
         );
     }
+
+    /**
+     * Public outcome for an address that is already subscribed (#182).
+     *
+     * Anonymous guests must not be able to tell an existing subscription from
+     * a new one: they get the same answer as after a confirmation request and
+     * the same rate limit is claimed, but no email is sent. Authenticated
+     * users already know their own subscription and keep the explicit hint.
+     *
+     * @param object $modx modX
+     * @param string $email
+     * @param int $window
+     * @param int $newsletterId
+     * @param string $ip
+     * @param bool $isAuthenticated
+     * @return array{message:string,error:int,subscribed:int}
+     */
+    public static function alreadySubscribedOutcome(
+        $modx,
+        $email,
+        $window = 0,
+        $newsletterId = 0,
+        $ip = '',
+        $isAuthenticated = false
+    ) {
+        if ($isAuthenticated) {
+            return array(
+                'message'    => $modx->lexicon('sendex_subscribe_err_already'),
+                'error'      => 0,
+                'subscribed' => 0,
+            );
+        }
+
+        if (!sxSubscribeRegistry::claimConfirmRateLimit($modx, $email, $window, $newsletterId, $ip)) {
+            return array(
+                'message'    => $modx->lexicon('sendex_subscribe_err_rate_limited'),
+                'error'      => 1,
+                'subscribed' => 0,
+            );
+        }
+
+        return array(
+            'message'    => $modx->lexicon('sendex_subscribe_email_subscribed'),
+            'error'      => 0,
+            'subscribed' => 1,
+        );
+    }
 }

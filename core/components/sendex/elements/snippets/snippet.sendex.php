@@ -162,7 +162,23 @@ if ($handlesRequest) {
                         $requireConfirm
                     );
                     if ($guestResult['status'] === 'already') {
-                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_already');
+                        // #182: guests get the same answer as after a confirmation
+                        // request, so the form cannot enumerate list membership.
+                        // No second confirmation email is sent.
+                        $alreadyOutcome = sxSubscribeConfirm::alreadySubscribedOutcome(
+                            $modx,
+                            $email,
+                            $confirmRateLimit,
+                            $newsletterId,
+                            $clientIp,
+                            $isAuthenticated
+                        );
+                        $placeholders['message'] = $alreadyOutcome['message'];
+                        $placeholders['error'] = $alreadyOutcome['error'];
+                        if ($alreadyOutcome['subscribed']) {
+                            $params['newsletter_id'] = $newsletterId;
+                            $params['sx_subscribed'] = 1;
+                        }
                     } elseif ($guestResult['status'] === 'invalid') {
                         $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_wrong');
                         $placeholders['error'] = 1;

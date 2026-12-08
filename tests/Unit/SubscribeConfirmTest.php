@@ -74,4 +74,60 @@ class SubscribeConfirmTest extends TestCase
         $this->assertFalse(sxSubscribeConfirm::isRequired($this->modx, array('confirmEmail' => '0')));
         $this->assertSame(0, sxSubscribeConfirm::rateLimitSeconds($this->modx, array('confirmRateLimit' => '0')));
     }
+
+    public function testAlreadySubscribedGuestGetsSameAnswerAsConfirmRequest()
+    {
+        $outcome = sxSubscribeConfirm::alreadySubscribedOutcome(
+            $this->modx,
+            'guest@example.com',
+            60,
+            10,
+            '203.0.113.5'
+        );
+
+        $this->assertSame('sendex_subscribe_email_subscribed', $outcome['message']);
+        $this->assertSame(0, $outcome['error']);
+        $this->assertSame(1, $outcome['subscribed']);
+    }
+
+    public function testAlreadySubscribedGuestSharesConfirmRateLimit()
+    {
+        sxSubscribeConfirm::alreadySubscribedOutcome(
+            $this->modx,
+            'guest@example.com',
+            60,
+            10,
+            '203.0.113.5'
+        );
+        $outcome = sxSubscribeConfirm::alreadySubscribedOutcome(
+            $this->modx,
+            'guest@example.com',
+            60,
+            10,
+            '203.0.113.5'
+        );
+
+        // Same rate-limit behavior as a confirmation request, so repeated
+        // probes do not reveal whether the address is subscribed.
+        $this->assertSame('sendex_subscribe_err_rate_limited', $outcome['message']);
+        $this->assertSame(1, $outcome['error']);
+        $this->assertSame(0, $outcome['subscribed']);
+    }
+
+    public function testAlreadySubscribedAuthenticatedUserKeepsExplicitHint()
+    {
+        $outcome = sxSubscribeConfirm::alreadySubscribedOutcome(
+            $this->modx,
+            'member@example.com',
+            60,
+            10,
+            '203.0.113.5',
+            true
+        );
+
+        $this->assertSame('sendex_subscribe_err_already', $outcome['message']);
+        $this->assertSame(0, $outcome['error']);
+        $this->assertSame(0, $outcome['subscribed']);
+        $this->assertSame(array(), $this->modx->registryEntries);
+    }
 }

@@ -77,6 +77,29 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         );
     }
 
+    public function testSnippetDoesNotRevealAlreadySubscribedToGuests()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+
+        $this->assertStringContainsString('sxSubscribeConfirm::alreadySubscribedOutcome(', $source);
+        $this->assertStringContainsString('$clientIp,', $source);
+        $this->assertStringContainsString('$isAuthenticated', $source);
+        $this->assertStringContainsString("\$alreadyOutcome['subscribed']", $source);
+
+        $start = strpos($source, "\$guestResult['status'] === 'already'");
+        $end = strpos($source, "\$guestResult['status'] === 'invalid'");
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $branch = substr($source, $start, $end - $start);
+
+        // The guest branch must not hardcode the membership hint or send mail:
+        // the model helper owns the uniform response and the rate limit.
+        $this->assertStringNotContainsString('sendex_subscribe_err_already', $branch);
+        $this->assertStringNotContainsString('sendEmail', $branch);
+    }
+
     public function testSnippetExemptsCodeUnsubscribeFromCsrf()
     {
         $source = file_get_contents(
