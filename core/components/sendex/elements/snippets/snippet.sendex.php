@@ -21,6 +21,7 @@ require_once $corePath . 'model/sendex/sxunsubscribeflow.class.php';
 require_once $corePath . 'model/sendex/sxsubscribeconfirm.class.php';
 require_once $corePath . 'model/sendex/sxsubscribeajaxresponse.class.php';
 require_once $corePath . 'model/sendex/sxsubscribecsrf.class.php';
+require_once $corePath . 'model/sendex/sxsubscribeflash.class.php';
 require_once $corePath . 'model/sendex/sxsubscriberegistry.class.php';
 require_once $corePath . 'model/sendex/sxsubscribermatch.class.php';
 
@@ -89,25 +90,26 @@ if (
 // Restore a previously flashed result from a PRG redirect (non-AJAX GET)
 // so the success/error message survives a browser refresh without
 // re-submitting the POST action.
-// Only $_GET is read: after a redirect the parameters flow via the URL
-// query string, so POST/COOKIE data must not pollute the restored message.
+// Only a signed token issued by Sendex is trusted, and it must belong to
+// this newsletter + widget instance: raw ?sx_message=... is ignored and
+// other widgets on the page do not repeat the message (#183).
 if (!$isAjax && !$handlesRequest) {
-    $flashMessage = (string) $modx->getOption('sx_message', $_GET, '');
-    if (strlen($flashMessage) > 500) {
-        $flashMessage = substr($flashMessage, 0, 500);
+    $flash = sxSubscribeFlash::restore($modx, $_GET, $newsletterId, $widgetKey);
+    if ($flash !== null) {
+        $placeholders['message'] = htmlspecialchars($flash['message'], ENT_QUOTES, 'UTF-8');
+        $allowedClasses = array(
+            '',
+            'sendex-error',
+            (string) $modx->getOption('msgClass', $scriptProperties, 'active'),
+        );
+        $placeholders['class'] = in_array($flash['class'], $allowedClasses, true)
+            ? $flash['class']
+            : '';
+        $placeholders['error'] = !empty($flash['error']) ? 1 : 0;
+        $placeholders['sx_subscribed'] = !empty($flash['subscribed']) ? 1 : 0;
+        $placeholders['sx_confirmed'] = !empty($flash['confirmed']) ? 1 : 0;
+        $placeholders['sx_unsubscribed'] = !empty($flash['unsubscribed']) ? 1 : 0;
     }
-    $placeholders['message'] = htmlspecialchars($flashMessage, ENT_QUOTES, 'UTF-8');
-    $flashClass = (string) $modx->getOption('sx_class', $_GET, '');
-    $allowedClasses = array(
-        '',
-        'sendex-error',
-        (string) $modx->getOption('msgClass', $scriptProperties, 'active'),
-    );
-    $placeholders['class'] = in_array($flashClass, $allowedClasses, true) ? $flashClass : '';
-    $placeholders['error'] = !empty($_GET['sx_error']) ? 1 : 0;
-    $placeholders['sx_subscribed'] = !empty($_GET['sx_subscribed']) ? 1 : 0;
-    $placeholders['sx_confirmed'] = !empty($_GET['sx_confirmed']) ? 1 : 0;
-    $placeholders['sx_unsubscribed'] = !empty($_GET['sx_unsubscribed']) ? 1 : 0;
 }
 $isAuthenticated = $modx->user->isAuthenticated($modx->context->key);
 if ($isAuthenticated) {
@@ -119,6 +121,7 @@ if ($handlesRequest) {
     unset($params[$modx->getOption('request_param_alias')]);
     unset($params[$modx->getOption('request_param_id')]);
     unset(
+        $params['sx_flash'],
         $params['sx_message'],
         $params['sx_class'],
         $params['sx_error'],
@@ -300,13 +303,33 @@ if ($handlesRequest) {
                 '[Sendex] Cannot redirect: $modx->resource is null'
             );
         } else {
-            $params['sx_message']  = $placeholders['message'];
-            $params['sx_class']    = $placeholders['class'];
-            $params['sx_error']    = $placeholders['error'];
-            $params['sx_subscribed'] = !empty($params['sx_subscribed']) ? 1 : 0;
-            $params['sx_confirmed'] = !empty($params['sx_confirmed']) ? 1 : 0;
-            $params['sx_unsubscribed'] = !empty($params['sx_unsubscribed']) ? 1 : 0;
-            unset($params['email'], $params['hash'], $params['code']);
+            $flashToken = sxSubscribeFlash::encode(
+                $modx,
+                array(
+                    'message'      => $placeholders['message'],
+                    'class'        => $placeholders['class'],
+                    'error'        => $placeholders['error'],
+                    'subscribed'   => !empty($params['sx_subscribed']),
+                    'confirmed'    => !empty($params['sx_confirmed']),
+                    'unsubscribed' => !empty($params['sx_unsubscribed']),
+                ),
+                $newsletterId,
+                $widgetKey
+            );
+            if ($flashToken !== '') {
+                $params['sx_flash'] = $flashToken;
+            }
+            unset(
+                $params['sx_message'],
+                $params['sx_class'],
+                $params['sx_error'],
+                $params['sx_subscribed'],
+                $params['sx_confirmed'],
+                $params['sx_unsubscribed'],
+                $params['email'],
+                $params['hash'],
+                $params['code']
+            );
 
             $url = $modx->makeUrl(
                 $modx->resource->id,
