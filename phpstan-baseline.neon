@@ -1,0 +1,193 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Constant MODX_CORE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/request/sendexcontrollerrequest.class.php
+
+		-
+			message: '#^Method SendexControllerRequest\:\:respond\(\) should return bool but returns string\.$#'
+			identifier: return.type
+			count: 1
+			path: core/components/sendex/model/sendex/request/sendexcontrollerrequest.class.php
+
+		-
+			message: '#^Access to an undefined property modX\:\:\$lexicon\.$#'
+			identifier: property.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^Access to property \$mailer on an unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^Call to an undefined method modX\:\:addPackage\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^Call to an undefined method modX\:\:getOption\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^Call to method reset\(\) on an unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^Call to method send\(\) on an unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^Function sendexRegisterAutoload not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$mail contains unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sendex.class.php
+
+		-
+			message: '#^Constant MODX_CORE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxmodxboot.class.php
+
+		-
+			message: '#^Cannot call method get\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: core/components/sendex/model/sendex/sxmodxcompat.class.php
+
+		-
+			message: '#^Call to an undefined method modX\:\:getCount\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewsletterlistquery.class.php
+
+		-
+			message: '#^Call to an undefined method modX\:\:getObject\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewsletterlistquery.class.php
+
+		-
+			message: '#^Call to static method prepare\(\) on an unknown class SendexLikeQuery\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewsletterlistquery.class.php
+
+		-
+			message: '#^Access to an undefined property sxNewsletter\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewsletterqueuebuilder.class.php
+
+		-
+			message: '#^Call to an undefined method FakeModX\:\:commit\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewsletterqueuebuilder.class.php
+
+		-
+			message: '#^Call to an undefined method FakeModX\:\:rollBack\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewsletterqueuebuilder.class.php
+
+		-
+			message: '#^Call to an undefined method sxQueue\:\:isNew\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewsletterqueuebuilder.class.php
+
+		-
+			message: '#^Access to an undefined property sxNewsletter\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 6
+			path: core/components/sendex/model/sendex/sxnewslettersubscription.class.php
+
+		-
+			message: '#^Access to an undefined property sxSubscriber\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewslettersubscription.class.php
+
+		-
+			message: '#^Variable \$subscriber in PHPDoc tag @var does not exist\.$#'
+			identifier: varTag.variableNotFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxnewslettersubscription.class.php
+
+		-
+			message: '#^Call to an undefined method sxQueue\:\:isNew\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueue.class.php
+
+		-
+			message: '#^Call to an undefined static method xPDOSimpleObject\:\:save\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueue.class.php
+
+		-
+			message: '#^Method sxQueueDeliver\:\:forceDeleteRowViaSql\(\) with return type void returns bool but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueuedeliver.class.php
+
+		-
+			message: '#^Method sxQueueDeliver\:\:forceDeleteRowViaSql\(\) with return type void returns false but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueuedeliver.class.php
+
+		-
+			message: '#^Result of static method sxQueueDeliver\:\:forceDeleteRowViaSql\(\) \(void\) is used\.$#'
+			identifier: staticMethod.void
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueuedeliver.class.php
+
+		-
+			message: '#^Access to property \$mailer on an unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueuesender.class.php
+
+		-
+			message: '#^Call to method reset\(\) on an unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 2
+			path: core/components/sendex/model/sendex/sxqueuesender.class.php
+
+		-
+			message: '#^Call to method send\(\) on an unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueuesender.class.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$mail contains unknown class modPHPMailer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxqueuesender.class.php
+
+		-
+			message: '#^Call to an undefined static method xPDOSimpleObject\:\:save\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: core/components/sendex/model/sendex/sxsubscriber.class.php

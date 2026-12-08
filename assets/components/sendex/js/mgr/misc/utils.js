@@ -140,7 +140,7 @@ Sendex.utils.confirmBatches = function(config) {
 Sendex.utils.renderActions = function(value, props, row) {
     var res = [];
     for (var i in row.data.actions) {
-        if (!row.data.actions.hasOwnProperty(i)) {continue;}
+        if (!Object.prototype.hasOwnProperty.call(row.data.actions, i)) {continue;}
         var a = row.data.actions[i];
         if (a['button']) {
             var btnCls = typeof(a['class']) == 'object' && a['class']['button']
@@ -162,7 +162,7 @@ Sendex.utils.renderActions = function(value, props, row) {
 Sendex.utils.getMenu = function(actions, grid) {
     var menu = [];
     for (var i in actions) {
-        if (!actions.hasOwnProperty(i)) {continue;}
+        if (!Object.prototype.hasOwnProperty.call(actions, i)) {continue;}
         var a = actions[i];
         if (!a['menu']) {
             if (a == '-') {menu.push('-');}

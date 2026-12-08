@@ -4,11 +4,18 @@
 
     <file>.</file>
     <exclude-pattern>*/fonts/*</exclude-pattern>
+    <exclude-pattern>*/node_modules/*</exclude-pattern>
     <exclude-pattern>*/vendor/*</exclude-pattern>
 
     <arg name="extensions" value="php"/>
     <arg name="colors"/>
     <arg value="p"/>
+
+    <!-- PHPCompatibility lives in vendor/ and is not auto-discovered by PHPCS. -->
+    <config name="installed_paths" value="vendor/phpcompatibility/php-compatibility"/>
+    <!-- Package code must stay 7.4-compatible while newer PHP versions are added to CI. -->
+    <config name="testVersion" value="7.4-"/>
+    <rule ref="PHPCompatibility"/>
 
     <rule ref="PSR12">
         <!-- MODX 2 loads services/processors/xPDO classes without namespaces. -->

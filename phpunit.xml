@@ -12,9 +12,8 @@
     </testsuites>
     <coverage>
         <include>
-            <file>core/components/sendex/model/sendex/sxnewsletter.class.php</file>
-            <file>core/components/sendex/processors/mgr/newsletter/subscriber/create.class.php</file>
-            <file>core/components/sendex/processors/mgr/newsletter/subscriber/remove.class.php</file>
+            <directory>core/components/sendex/model/sendex</directory>
+            <directory>core/components/sendex/processors</directory>
         </include>
     </coverage>
 </phpunit>
