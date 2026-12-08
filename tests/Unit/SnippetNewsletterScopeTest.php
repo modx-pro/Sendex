@@ -51,7 +51,7 @@ class SnippetNewsletterScopeTest extends TestCase
         )));
     }
 
-    public function testEmailLinkWithoutWidgetKeyHandledByDefaultInstanceOnly()
+    public function testEmailLinkWithoutWidgetKeyHandledByAnyInstance()
     {
         $request = array(
             'newsletter_id' => '1',
@@ -60,7 +60,20 @@ class SnippetNewsletterScopeTest extends TestCase
         );
 
         $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(1, '', $request));
-        $this->assertFalse(sxSubscribeAjaxResponse::matchesRequest(1, 'unsubscribe', $request));
+        $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(1, 'unsubscribe', $request));
+    }
+
+    public function testCodeUnsubscribeWithWidgetKeyStillMatchesThatWidget()
+    {
+        $request = array(
+            'newsletter_id' => '1',
+            'sx_action' => 'unsubscribe',
+            'code' => 'abc',
+            'sendex_widget_key' => 'unsubscribe',
+        );
+
+        $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(1, 'unsubscribe', $request));
+        $this->assertFalse(sxSubscribeAjaxResponse::matchesRequest(1, 'instant', $request));
     }
 
     public function testMatchesRequestUsesNewsletterIdNotSubscriberId()
@@ -83,7 +96,7 @@ class SnippetNewsletterScopeTest extends TestCase
         );
 
         $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(1, '', $request));
-        $this->assertFalse(sxSubscribeAjaxResponse::matchesRequest(1, 'widget', $request));
+        $this->assertTrue(sxSubscribeAjaxResponse::matchesRequest(1, 'widget', $request));
     }
 
     public function testFormUnsubscribeWithoutCodeStillRequiresNewsletterMatch()

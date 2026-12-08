@@ -1,6 +1,8 @@
 <?php
 
 require_once dirname(__FILE__) . '/sxqueuebodyrenderer.class.php';
+require_once dirname(__FILE__) . '/sxqueuelink.class.php';
+require_once dirname(__FILE__) . '/sxmodxcompat.class.php';
 
 /**
  * Shared newsletter mail headers + PHPMailer setup (#66).
@@ -106,21 +108,23 @@ class sxNewsletterMailer
      */
     public static function messageFromQueue($queue)
     {
+        $xpdo = $queue->xpdo;
         $body = (string) self::readField($queue, 'email_body');
         if (!sxQueueBodyRenderer::usesStoredBody($queue)) {
-            $rendered = sxQueueBodyRenderer::renderForQueue($queue->xpdo, $queue);
+            $rendered = sxQueueBodyRenderer::renderForQueue($xpdo, $queue);
             if ($rendered === false) {
                 return false;
             }
             $body = $rendered;
         }
 
-        $headers = self::resolveHeaders($queue, $queue->xpdo);
+        $headers = self::resolveHeaders($queue, $xpdo);
         $newsletterId = (int) self::readField($queue, 'newsletter_id');
+        $newsletter = null;
         if ($newsletterId > 0) {
-            $newsletter = $queue->xpdo->getObject('sxNewsletter', $newsletterId);
+            $newsletter = $xpdo->getObject('sxNewsletter', $newsletterId);
             if ($newsletter) {
-                $headers = self::resolveHeaders($newsletter, $queue->xpdo);
+                $headers = self::resolveHeaders($newsletter, $xpdo);
             }
         }
 
@@ -136,7 +140,34 @@ class sxNewsletterMailer
             'email_from_name' => $headers['email_from_name'],
             'email_subject'   => $subject,
             'email_reply'     => $headers['email_reply'],
+            'unsubscribe_url' => self::unsubscribeUrlForQueue($xpdo, $queue, $newsletter),
         );
+    }
+
+    /**
+     * Per-recipient unsubscribe URL for the List-Unsubscribe header (#180).
+     *
+     * @param object $xpdo
+     * @param object $queue sxQueue-like
+     * @param object|null $newsletter Already loaded sxNewsletter, if any
+     * @return string
+     */
+    public static function unsubscribeUrlForQueue($xpdo, $queue, $newsletter = null)
+    {
+        $newsletterId = (int) self::readField($queue, 'newsletter_id');
+        if (!is_object($newsletter)) {
+            $newsletter = $xpdo->getObject('sxNewsletter', $newsletterId);
+        }
+        if (!$newsletter) {
+            return '';
+        }
+
+        $subscriber = sxQueueLink::subscriberForQueue($xpdo, $queue, $newsletterId);
+        if (!$subscriber) {
+            return '';
+        }
+
+        return sxQueueBodyRenderer::buildUnsubscribeUrl($xpdo, $newsletter, $subscriber);
     }
 
     /**
@@ -152,6 +183,38 @@ class sxNewsletterMailer
         $mail->address('to', self::sanitizeHeader($message['email_to']));
         $mail->address('reply-to', self::sanitizeHeader($message['email_reply']));
         $mail->setHTML(true);
+        self::addListUnsubscribeHeaders(
+            $mail,
+            isset($message['unsubscribe_url']) ? $message['unsubscribe_url'] : ''
+        );
+    }
+
+    /**
+     * RFC 8058 headers for newsletter mail (#180).
+     *
+     * One-Click is advertised only for HTTPS URLs, as the RFC requires.
+     * modPHPMailer::reset() drops custom headers between messages.
+     *
+     * @param object $mail modPHPMailer-like
+     * @param string $unsubscribeUrl
+     */
+    public static function addListUnsubscribeHeaders($mail, $unsubscribeUrl)
+    {
+        // makeUrl() HTML-encodes `&` as `&amp;` (xhtml_urls); mail clients do not
+        // decode entities in headers, so decode before sanitizing (#180).
+        $url = self::sanitizeHeader(
+            html_entity_decode((string) $unsubscribeUrl, ENT_QUOTES, 'UTF-8')
+        );
+        if ($url === '') {
+            return;
+        }
+
+        if (!sxModxCompat::addMailHeader($mail, 'List-Unsubscribe', '<' . $url . '>')) {
+            return;
+        }
+        if (stripos($url, 'https://') === 0) {
+            sxModxCompat::addMailHeader($mail, 'List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        }
     }
 
     /**

@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__FILE__) . '/sxunsubscriberequest.class.php';
+
 /**
  * Frontend AJAX subscribe/unsubscribe JSON contract (#42).
  */
@@ -84,9 +86,7 @@ class sxSubscribeAjaxResponse
      */
     public static function isCodeUnsubscribeRequest(array $request)
     {
-        return isset($request['sx_action'])
-            && (string) $request['sx_action'] === 'unsubscribe'
-            && !empty($request['code']);
+        return sxUnsubscribeRequest::hasCode($request);
     }
 
     /**
@@ -120,12 +120,11 @@ class sxSubscribeAjaxResponse
      */
     public static function matchesRequest($snippetNewsletterId, $widgetKey, array $request)
     {
+        $isCodeUnsubscribe = self::isCodeUnsubscribeRequest($request);
+
         // Email unsubscribe links carry the letter's newsletter_id; forCode() owns
         // resolution, so do not require it to match the page snippet &id= (#163).
-        if (
-            !self::isCodeUnsubscribeRequest($request)
-            && !self::matchesNewsletter($snippetNewsletterId, $request)
-        ) {
+        if (!$isCodeUnsubscribe && !self::matchesNewsletter($snippetNewsletterId, $request)) {
             return false;
         }
 
@@ -133,11 +132,17 @@ class sxSubscribeAjaxResponse
             ? trim((string) $request['sendex_widget_key'])
             : '';
 
+        // Mail clients cannot send a widget key: let any instance handle the
+        // e-mail link, the first one claims it (#180).
+        if ($isCodeUnsubscribe && $requestWidgetKey === '') {
+            return true;
+        }
+
         if ($requestWidgetKey !== '') {
             return $widgetKey !== '' && $requestWidgetKey === (string) $widgetKey;
         }
 
-        // Email confirm/unsubscribe links and legacy forms omit sendex_widget_key.
+        // Email confirm links and legacy forms omit sendex_widget_key.
         return $widgetKey === '';
     }
 

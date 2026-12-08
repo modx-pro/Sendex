@@ -5,10 +5,7 @@ class FakeMail
     /** @var bool */
     public $sendResult = true;
 
-    /** @var string */
-    public $errorInfo = 'SMTP down';
-
-    /** @var stdClass */
+    /** @var FakeMailer */
     public $mailer;
 
     /** @var array<string,mixed> */
@@ -19,8 +16,7 @@ class FakeMail
 
     public function __construct()
     {
-        $this->mailer = new stdClass();
-        $this->mailer->ErrorInfo = $this->errorInfo;
+        $this->mailer = new FakeMailer();
     }
 
     /**
@@ -58,5 +54,6 @@ class FakeMail
 
     public function reset()
     {
+        $this->mailer->headers = array();
     }
 }

@@ -27,7 +27,7 @@ class sxUnsubscribeResolve
     }
 
     /**
-     * Prefer the newsletter that owns $code; keep $fallback when it already matches.
+     * Resolve the newsletter that owns $code; null when the code is unknown.
      *
      * @param object $xpdo
      * @param string $code
@@ -38,7 +38,7 @@ class sxUnsubscribeResolve
     {
         $newsletterId = self::newsletterIdFromCode($xpdo, $code);
         if ($newsletterId <= 0) {
-            return $fallbackNewsletter;
+            return null;
         }
 
         if (

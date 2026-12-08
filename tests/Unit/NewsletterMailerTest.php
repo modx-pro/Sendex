@@ -347,6 +347,123 @@ class NewsletterMailerTest extends TestCase
         $this->assertSame('reply@example.com Bcc:bad@example.com', $mail->addresses['reply-to']);
     }
 
+    public function testConfigureMailerAddsListUnsubscribeHeadersForHttps()
+    {
+        $mail = new FakeMail();
+        sxNewsletterMailer::configureMailer($mail, $this->mailMessage(array(
+            'unsubscribe_url' => 'https://example.com/index.php?id=57&sx_action=unsubscribe&code=abc',
+        )));
+
+        $this->assertSame(
+            '<https://example.com/index.php?id=57&sx_action=unsubscribe&code=abc>',
+            $mail->mailer->headers['List-Unsubscribe']
+        );
+        $this->assertSame('List-Unsubscribe=One-Click', $mail->mailer->headers['List-Unsubscribe-Post']);
+    }
+
+    public function testConfigureMailerOmitsOneClickPostForHttpUrl()
+    {
+        $mail = new FakeMail();
+        sxNewsletterMailer::configureMailer($mail, $this->mailMessage(array(
+            'unsubscribe_url' => 'http://example.com/index.php?code=abc',
+        )));
+
+        $this->assertSame(
+            '<http://example.com/index.php?code=abc>',
+            $mail->mailer->headers['List-Unsubscribe']
+        );
+        $this->assertArrayNotHasKey('List-Unsubscribe-Post', $mail->mailer->headers);
+    }
+
+    public function testConfigureMailerSkipsListUnsubscribeWithoutUrl()
+    {
+        $mail = new FakeMail();
+        sxNewsletterMailer::configureMailer($mail, $this->mailMessage());
+
+        $this->assertSame(array(), $mail->mailer->headers);
+    }
+
+    public function testAddListUnsubscribeHeadersDecodesHtmlEntities()
+    {
+        $mail = new FakeMail();
+        sxNewsletterMailer::addListUnsubscribeHeaders(
+            $mail,
+            'https://example.com/u?a=1&amp;sx_action=unsubscribe&amp;code=abc'
+        );
+
+        $this->assertSame(
+            '<https://example.com/u?a=1&sx_action=unsubscribe&code=abc>',
+            $mail->mailer->headers['List-Unsubscribe']
+        );
+        $this->assertSame('List-Unsubscribe=One-Click', $mail->mailer->headers['List-Unsubscribe-Post']);
+    }
+
+    public function testAddListUnsubscribeHeadersSanitizesHeaderInjection()
+    {
+        $mail = new FakeMail();
+        sxNewsletterMailer::addListUnsubscribeHeaders($mail, "https://example.com/u\r\nBcc: bad@example.com");
+
+        $this->assertSame(
+            '<https://example.com/u Bcc: bad@example.com>',
+            $mail->mailer->headers['List-Unsubscribe']
+        );
+    }
+
+    public function testMessageFromQueueCarriesUnsubscribeUrl()
+    {
+        $this->modx->options['site_start'] = 57;
+
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 10);
+        $this->modx->newsletters[10] = $newsletter;
+
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 5,
+            'newsletter_id' => 10,
+            'email'         => 'to@example.com',
+            'code'          => 'deadbeef',
+        ));
+        $this->modx->subscribers[] = $subscriber;
+
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id'            => 1,
+            'newsletter_id' => 10,
+            'subscriber_id' => 5,
+            'email_to'      => 'to@example.com',
+            'email_subject' => 'Subject',
+            'email_body'    => 'Body',
+        ));
+
+        $message = sxNewsletterMailer::messageFromQueue($queue);
+
+        $this->assertStringContainsString('sx_action=unsubscribe', $message['unsubscribe_url']);
+        $this->assertStringContainsString('code=deadbeef', $message['unsubscribe_url']);
+    }
+
+    public function testUnsubscribeUrlForQueueEmptyForLegacyRowWithoutCode()
+    {
+        $this->modx->options['site_start'] = 57;
+
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 3);
+        $this->modx->newsletters[3] = $newsletter;
+
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id'            => 10,
+            'newsletter_id' => 3,
+            'subscriber_id' => 0,
+            'email_to'      => 'legacy@example.com',
+        ));
+
+        $this->assertSame(
+            '',
+            sxNewsletterMailer::unsubscribeUrlForQueue($this->modx, $queue, $newsletter)
+        );
+    }
+
     public function testMailPathsDelegateToNewsletterMailer()
     {
         $base = dirname(__DIR__, 2) . '/core/components/sendex/model/sendex/';
@@ -359,5 +476,21 @@ class NewsletterMailerTest extends TestCase
         $mailer = file_get_contents($base . 'sxnewslettermailer.class.php');
         $this->assertStringContainsString('sxNewsletterMailer::resolveHeaders', $builder);
         $this->assertStringContainsString('sxQueueBodyRenderer::renderForQueue', $mailer);
+    }
+
+    /**
+     * @param array $overrides
+     * @return array
+     */
+    private function mailMessage(array $overrides = array())
+    {
+        return array_merge(array(
+            'email_to'        => 'to@example.com',
+            'email_body'      => 'Body',
+            'email_from'      => 'from@example.com',
+            'email_from_name' => 'From',
+            'email_subject'   => 'Subject',
+            'email_reply'     => 'reply@example.com',
+        ), $overrides);
     }
 }
