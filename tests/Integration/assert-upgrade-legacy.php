@@ -104,6 +104,36 @@ if (!it_log_contains('was customized and lacks sendex_csrf')) {
     it_check(true, 'upgrade logged the customized chunk warning (#166)');
 }
 
+/* ------------------------------------------------------------------ manager menu */
+
+$modxMajor = it_modx_major(it_modx());
+$menus = it_all(
+    'SELECT parent, menuindex, permissions, action'
+    . ($modxMajor >= 3 ? ', namespace' : '')
+    . ' FROM ' . it_core_table('modMenu') . ' WHERE text = ?',
+    array('sendex')
+);
+it_equals(1, count($menus), 'exactly one sendex manager menu row after upgrade');
+if ($menus) {
+    $menu = $menus[0];
+    it_equals('tools', (string) $menu['parent'], 'upgrade kept the user menu parent');
+    it_equals(7, (int) $menu['menuindex'], 'upgrade kept the user menu ordering');
+    it_equals('view_document', (string) $menu['permissions'], 'menu permission was reconciled');
+    if ($modxMajor >= 3) {
+        it_equals('index', (string) $menu['action'], 'MODX 3 menu action was reconciled');
+        it_equals('sendex', (string) $menu['namespace'], 'MODX 3 menu namespace was reconciled');
+    } else {
+        $menuAction = it_one(
+            'SELECT namespace, controller FROM ' . it_core_table('modAction') . ' WHERE id = ?',
+            array((int) $menu['action'])
+        );
+        if (it_check($menuAction !== null, 'menu points to an existing MODX 2 action')) {
+            it_equals('sendex', (string) $menuAction['namespace'], 'MODX 2 action namespace was reconciled');
+            it_equals('index', (string) $menuAction['controller'], 'MODX 2 action controller was reconciled');
+        }
+    }
+}
+
 /* ------------------------------------------------------------------ package elements */
 
 $pluginId = (int) it_scalar(

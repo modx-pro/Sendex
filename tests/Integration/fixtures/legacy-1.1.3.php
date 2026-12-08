@@ -179,6 +179,40 @@ if (!$namespace->save()) {
     it_abort('Cannot create the legacy sendex namespace');
 }
 
+/* Legacy manager menu with stale package-owned fields and user-managed ordering. */
+$menu = $modx->newObject('modMenu');
+$menu->fromArray(array(
+    'text' => 'sendex',
+    'parent' => 'tools',
+    'description' => 'legacy sendex menu',
+    'icon' => 'images/icons/plugin.gif',
+    'menuindex' => 7,
+    'params' => '',
+    'handler' => '',
+    'permissions' => 'legacy_permission',
+), '', true, true);
+if (it_modx_major($modx) < 3) {
+    $legacyAction = $modx->newObject('modAction');
+    $legacyAction->fromArray(array(
+        'namespace' => 'sendex',
+        'parent' => 0,
+        'controller' => 'home',
+        'haslayout' => 1,
+        'lang_topics' => 'sendex:default',
+        'assets' => '',
+    ), '', true, true);
+    if (!$legacyAction->save()) {
+        it_abort('Cannot create the legacy sendex menu action');
+    }
+    $menu->set('action', $legacyAction->get('id'));
+} else {
+    $menu->set('action', 'home');
+    $menu->set('namespace', 'sendex');
+}
+if (!$menu->save()) {
+    it_abort('Cannot create the legacy sendex menu');
+}
+
 /* ------------------------------------------------------------------ installed package */
 
 $package = it_transport_package($modx, 'sendex-1.1.3-pl');
