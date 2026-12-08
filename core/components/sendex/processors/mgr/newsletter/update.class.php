@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__FILE__, 4) . '/model/sendex/sxsendexacl.class.php';
+
 /**
  * Update an Newsletter
  */
@@ -9,7 +11,16 @@ class sxNewsletterUpdateProcessor extends modObjectUpdateProcessor
     public $objectType = 'sxNewsletter';
     public $classKey = 'sxNewsletter';
     public $languageTopics = array('sendex');
-    public $permission = 'edit_document';
+    public $permission = 'sendex_manage';
+
+
+    /**
+     * @return bool
+     */
+    public function checkPermissions()
+    {
+        return sxSendexAcl::allows($this->modx, $this->permission, array('edit_document'));
+    }
 
 
     /**

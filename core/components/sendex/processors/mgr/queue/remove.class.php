@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/sendexprocessor.class.php';
 class sxQueueRemoveProcessor extends sxSendexProcessor
 {
     public $classKey = 'sxQueue';
+    public $permission = 'sendex_manage';
 
 
     /** {inheritDoc} */

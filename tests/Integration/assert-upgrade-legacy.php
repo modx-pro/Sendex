@@ -118,7 +118,7 @@ if ($menus) {
     $menu = $menus[0];
     it_equals('tools', (string) $menu['parent'], 'upgrade kept the user menu parent');
     it_equals(7, (int) $menu['menuindex'], 'upgrade kept the user menu ordering');
-    it_equals('view_document', (string) $menu['permissions'], 'menu permission was reconciled');
+    it_equals('sendex_view', (string) $menu['permissions'], 'menu permission was reconciled');
     if ($modxMajor >= 3) {
         it_equals('index', (string) $menu['action'], 'MODX 3 menu action was reconciled');
         it_equals('sendex', (string) $menu['namespace'], 'MODX 3 menu namespace was reconciled');

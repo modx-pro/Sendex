@@ -9,6 +9,7 @@ require_once dirname(__FILE__, 4) . '/model/sendex/sxqueuesender.class.php';
 class sxQueueSendProcessor extends sxSendexProcessor
 {
     public $classKey = 'sxQueue';
+    public $permission = 'sendex_send';
 
 
     /** {inheritDoc} */

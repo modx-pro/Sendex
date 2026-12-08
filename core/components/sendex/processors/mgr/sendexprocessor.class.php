@@ -1,14 +1,18 @@
 <?php
 
 require_once dirname(__FILE__, 3) . '/model/sendex/sxprocessorinput.class.php';
+require_once dirname(__FILE__, 3) . '/model/sendex/sxsendexacl.class.php';
 
 /**
- * Base mgr processor: permission gate + shared ids parsing (#69).
+ * Base mgr processor: permission gate + shared ids parsing (#69, #170).
  */
 abstract class sxSendexProcessor extends modProcessor
 {
-    /** @var string */
-    public $permission = 'edit_document';
+    /** @var string Sendex permission checked by failureIfNoPermission() */
+    public $permission = 'sendex_manage';
+
+    /** @var string[] Old permissions kept working until the Sendex policy is installed */
+    public $legacyPermissions = array('edit_document');
 
     /**
      * @return array|null failure response when permission is missing
@@ -18,7 +22,7 @@ abstract class sxSendexProcessor extends modProcessor
         if ($this->permission === '' || $this->permission === null) {
             return $this->failure($this->modx->lexicon('access_denied'));
         }
-        if (!$this->modx->hasPermission($this->permission)) {
+        if (!sxSendexAcl::allows($this->modx, $this->permission, $this->legacyPermissions)) {
             return $this->failure($this->modx->lexicon('access_denied'));
         }
 

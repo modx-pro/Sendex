@@ -10,6 +10,7 @@ class sxNewsletterDisableProcessor extends sxSendexProcessor
     public $objectType = 'sxNewsletter';
     public $classKey = 'sxNewsletter';
     public $languageTopics = array('sendex');
+    public $permission = 'sendex_manage';
 
 
     /** {inheritDoc} */

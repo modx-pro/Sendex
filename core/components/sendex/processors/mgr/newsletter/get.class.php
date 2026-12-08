@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__FILE__, 4) . '/model/sendex/sxsendexacl.class.php';
+
 /**
  * Get an Newsletter
  */
@@ -9,15 +11,18 @@ class sxNewsletterGetProcessor extends modObjectGetProcessor
     public $objectType = 'sxNewsletter';
     public $classKey = 'sxNewsletter';
     public $languageTopics = array('sendex:default');
-    public $permission = 'view_document';
+    public $permission = 'sendex_view';
 
     /**
      * @return bool
      */
     public function checkPermissions()
     {
-        return $this->modx->hasPermission('view_sendex')
-            || $this->modx->hasPermission('view_document');
+        return sxSendexAcl::allows(
+            $this->modx,
+            $this->permission,
+            array('view_sendex', 'view_document')
+        );
     }
 }
 

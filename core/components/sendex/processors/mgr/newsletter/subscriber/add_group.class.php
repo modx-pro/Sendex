@@ -9,6 +9,7 @@ class sxSubscriberAddGroupProcessor extends sxSendexProcessor
 {
     public $classKey = 'modUser';
     public $languageTopics = array('sendex');
+    public $permission = 'sendex_manage';
 
     /**
      * @return array|string

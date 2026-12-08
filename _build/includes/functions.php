@@ -41,6 +41,22 @@ function sendexUsesLegacyModAction($modx = null)
 }
 
 /**
+ * Resolve a core ACL class for the MODX version in use.
+ *
+ * MODX 3 autoloads MODX\Revolution\modAccess*, MODX 2.8 only has the global
+ * modAccess* classes.
+ *
+ * @param string $legacy e.g. modAccessPolicyTemplate
+ * @return string
+ */
+function sendexAccessClass($legacy)
+{
+    $modern = 'MODX\\Revolution\\' . $legacy;
+
+    return class_exists($modern) ? $modern : $legacy;
+}
+
+/**
  * MODX 3: remove generator artifacts and skip regen. MODX 2: allow regen.
  *
  * @param modX   $modx

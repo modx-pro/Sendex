@@ -11,6 +11,7 @@ class sxNewsletterSendProcessor extends sxSendexProcessor
 {
     public $objectType = 'sxNewsletter';
     public $classKey = 'sxNewsletter';
+    public $permission = 'sendex_send';
 
 
     /** {inheritDoc} */

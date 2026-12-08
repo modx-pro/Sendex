@@ -60,7 +60,17 @@ abstract class SendexMainController extends modExtraManagerController
      */
     public function checkPermissions()
     {
-        return $this->modx->hasPermission('view_sendex')
-            || $this->modx->hasPermission('view_document');
+        $corePath = $this->modx->getOption(
+            'sendex_core_path',
+            null,
+            $this->modx->getOption('core_path') . 'components/sendex/'
+        );
+        require_once $corePath . 'model/sendex/sxsendexacl.class.php';
+
+        return sxSendexAcl::allows(
+            $this->modx,
+            sxSendexAcl::VIEW,
+            array('view_sendex', 'view_document')
+        );
     }
 }

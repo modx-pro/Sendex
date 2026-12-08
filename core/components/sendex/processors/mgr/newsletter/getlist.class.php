@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__FILE__, 4) . '/model/sendex/sxnewsletterlistquery.class.php';
+require_once dirname(__FILE__, 4) . '/model/sendex/sxsendexacl.class.php';
 
 /**
  * Get a list of Newsletters
@@ -11,17 +12,18 @@ class sxNewsletterGetListProcessor extends modObjectGetListProcessor
     public $classKey = 'sxNewsletter';
     public $defaultSortField = 'id';
     public $defaultSortDirection = 'DESC';
-    public $permission = 'view_document';
+    public $permission = 'sendex_view';
 
     /**
-     * Match mgr controller ACL: Sendex menu may grant view_sendex without view_document.
-     *
      * @return bool
      */
     public function checkPermissions()
     {
-        return $this->modx->hasPermission('view_sendex')
-            || $this->modx->hasPermission('view_document');
+        return sxSendexAcl::allows(
+            $this->modx,
+            $this->permission,
+            array('view_sendex', 'view_document')
+        );
     }
 
     /**

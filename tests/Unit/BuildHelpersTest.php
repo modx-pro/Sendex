@@ -55,4 +55,14 @@ class BuildHelpersTest extends TestCase
     {
         $this->assertSame(class_exists('modAction'), sendexUsesLegacyModAction());
     }
+
+    public function testAccessClassUsesTheNamespacedClassWhenAvailable()
+    {
+        $this->assertSame(
+            class_exists('MODX\\Revolution\\modAccessPolicy')
+                ? 'MODX\\Revolution\\modAccessPolicy'
+                : 'modAccessPolicy',
+            sendexAccessClass('modAccessPolicy')
+        );
+    }
 }

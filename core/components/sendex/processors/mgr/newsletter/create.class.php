@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__FILE__, 4) . '/model/sendex/sxsendexacl.class.php';
+
 /**
  * Create an Item
  */
@@ -9,7 +11,20 @@ class sxNewsletterCreateProcessor extends modObjectCreateProcessor
     public $objectType = 'sxNewsletter';
     public $classKey = 'sxNewsletter';
     public $languageTopics = array('sendex');
-    public $permission = 'new_document';
+    public $permission = 'sendex_manage';
+
+
+    /**
+     * @return bool
+     */
+    public function checkPermissions()
+    {
+        return sxSendexAcl::allows(
+            $this->modx,
+            $this->permission,
+            array('new_document', 'edit_document')
+        );
+    }
 
 
     /**

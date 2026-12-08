@@ -5,24 +5,48 @@
  */
 
 require_once dirname(dirname(__DIR__)) . '/likequery.class.php';
+require_once dirname(__FILE__, 5) . '/model/sendex/sxsendexacl.class.php';
 
 class sxSubscriberGetListProcessor extends modObjectGetListProcessor
 {
+    /** Page size used when an unprivileged caller asks for an unlimited list. */
+    const DEFAULT_LIMIT = 20;
+
     public $objectType = 'sxSubscriber';
     public $classKey = 'sxSubscriber';
     public $defaultSortField = 'id';
     public $defaultSortDirection = 'DESC';
-    public $permission = 'view_document';
+    public $permission = 'sendex_view';
 
     /**
-     * Match mgr controller ACL: Sendex menu may grant view_sendex without view_document.
-     *
      * @return bool
      */
     public function checkPermissions()
     {
-        return $this->modx->hasPermission('view_sendex')
-            || $this->modx->hasPermission('view_document');
+        return sxSendexAcl::allows(
+            $this->modx,
+            $this->permission,
+            array('view_sendex', 'view_document')
+        );
+    }
+
+
+    /**
+     * limit=0 means "no limit" in MODX, which would dump every subscriber
+     * (email, username, fullname) to a view-only user. Only an export user may
+     * request that; everyone else gets one normal page (#170).
+     *
+     * @return array
+     */
+    public function getData()
+    {
+        $limit = (int) $this->getProperty('limit');
+        $canExport = sxSendexAcl::allows($this->modx, sxSendexAcl::EXPORT, array('edit_document'));
+        if ($limit <= 0 && !$canExport) {
+            $this->setProperty('limit', self::DEFAULT_LIMIT);
+        }
+
+        return parent::getData();
     }
 
 

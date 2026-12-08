@@ -36,6 +36,14 @@ php /path/to/core/components/sendex/cron/send.php /path/to/config.core.php
 # or:
 MODX_CONFIG_CORE=/path/to/config.core.php php /path/to/core/components/sendex/cron/send.php
 
+Manager permissions:
+Sendex installs SendexPolicyTemplate with sendex_view, sendex_manage,
+sendex_send and sendex_export, plus a SendexPolicy. Assign the policy to a
+user group in the manager ACL, or create your own policy from the template.
+Upgrades grant the new permissions to groups that already had Sendex manager
+access so nobody is locked out; review the result afterwards, because groups
+that could send before keep sendex_send.
+
 Documentation:
 https://docs.modx.pro/komponentyi/sendex
 
