@@ -7,6 +7,9 @@
 # VSCode
 .vscode
 
+# Node (ESLint)
+/node_modules/
+
 # Composer / PHPUnit
 /vendor/
 core/components/sendex/vendor/

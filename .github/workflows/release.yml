@@ -5,6 +5,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: write
+
 jobs:
   build-release:
     runs-on: ubuntu-latest
@@ -25,6 +28,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+
+      - name: Verify tag matches package version
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(sed -n "s/^define('PKG_VERSION', '\([^']*\)');$/\1/p" _build/build.config.php)"
+          PKG_RELEASE="$(sed -n "s/^define('PKG_RELEASE', '\([^']*\)');$/\1/p" _build/build.config.php)"
+          if [ -z "$PKG_VERSION" ]; then
+            echo "ERROR: PKG_VERSION not found in _build/build.config.php" >&2
+            exit 1
+          fi
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ] && [ "$TAG_VERSION" != "${PKG_VERSION}-${PKG_RELEASE}" ]; then
+            echo "ERROR: tag ${GITHUB_REF_NAME} does not match PKG_VERSION ${PKG_VERSION}-${PKG_RELEASE}" >&2
+            exit 1
+          fi
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -47,11 +65,18 @@ jobs:
         run: .github/scripts/install-modx.sh
 
       - name: Install root dependencies
-        run: composer install --no-interaction --prefer-dist --no-dev
+        run: composer install --no-interaction --prefer-dist
 
       - name: Install component Phinx deps
         run: composer install --no-interaction --no-dev --prefer-dist
         working-directory: core/components/sendex
+
+      # Never publish a transport built from a commit that does not pass CI.
+      - name: PHPUnit
+        run: composer test
+
+      - name: PHPCS
+        run: composer phpcs
 
       - name: Disable local auto-install for release build
         run: sed -i 's/define('\''PKG_AUTO_INSTALL'\'', true);/define('\''PKG_AUTO_INSTALL'\'', false);/' _build/build.config.php
@@ -91,10 +116,17 @@ jobs:
       - name: Prepare release notes
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          # Changelog headings are like [2.0.1-pl]; tag may be v2.0.1 or v2.0.1-pl
+          VERSION="${VERSION%-pl}"
+          # Changelog headings are like [2.0.1-pl]; tag may be v2.0.1 or v2.0.1-pl.
+          # Use index() instead of a regex: GNU awk and mawk quote regex escapes
+          # differently, which made the old pattern match the whole changelog.
           awk -v ver="$VERSION" '
-            $0 ~ "^## \\[" ver "(-pl)?\\]" {print; show=1; next}
-            show && /^## \[/ {exit}
+            BEGIN {
+              plain = "## [" ver "]";
+              prerelease = "## [" ver "-pl]";
+            }
+            show && index($0, "## [") == 1 {exit}
+            !show && (index($0, plain) == 1 || index($0, prerelease) == 1) {show = 1}
             show {print}
           ' core/components/sendex/docs/changelog.txt > release-notes.md
           if ! grep -q . release-notes.md; then
