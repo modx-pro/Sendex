@@ -113,6 +113,50 @@ class QueueLinkTest extends TestCase
         $this->assertSame(99, $resolved);
     }
 
+    public function testSubscriberForQueueResolvesStoredSubscriberId()
+    {
+        $modx = new FakeModX();
+        $subscriber = new sxSubscriber($modx);
+        $subscriber->fromArray(array('id' => 5, 'newsletter_id' => 3, 'email' => 'a@example.com'));
+        $modx->subscribers[] = $subscriber;
+
+        $queue = new sxQueue($modx);
+        $queue->fromArray(array('subscriber_id' => 5, 'newsletter_id' => 3, 'email_to' => 'a@example.com'));
+
+        $this->assertSame($subscriber, sxQueueLink::subscriberForQueue($modx, $queue, 3));
+    }
+
+    public function testSubscriberForQueueMissingRowReturnsNull()
+    {
+        $modx = new FakeModX();
+        $queue = new sxQueue($modx);
+        $queue->fromArray(array('subscriber_id' => 99, 'newsletter_id' => 3, 'email_to' => 'x@example.com'));
+
+        $this->assertNull(sxQueueLink::subscriberForQueue($modx, $queue, 3));
+    }
+
+    public function testSubscriberForQueueGuestRowUsesEmailAndNewsletter()
+    {
+        $modx = new FakeModX();
+        $queue = new sxQueue($modx);
+        $queue->fromArray(array('subscriber_id' => 0, 'newsletter_id' => 3, 'email_to' => 'guest@example.com'));
+
+        $guest = sxQueueLink::subscriberForQueue($modx, $queue, 3);
+
+        $this->assertSame('guest@example.com', $guest->get('email'));
+        $this->assertSame(3, (int) $guest->get('newsletter_id'));
+        $this->assertSame(0, (int) $guest->get('user_id'));
+    }
+
+    public function testSubscriberForQueueGuestRowWithoutEmailReturnsNull()
+    {
+        $modx = new FakeModX();
+        $queue = new sxQueue($modx);
+        $queue->fromArray(array('subscriber_id' => 0, 'newsletter_id' => 3, 'email_to' => ''));
+
+        $this->assertNull(sxQueueLink::subscriberForQueue($modx, $queue, 3));
+    }
+
     /**
      * @param int $id
      * @param int $userId

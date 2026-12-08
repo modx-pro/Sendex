@@ -67,4 +67,43 @@ class sxQueueLink
 
         return 0;
     }
+
+    /**
+     * Resolve the subscriber a queue row points at (#180).
+     *
+     * subscriber_id is sxSubscriber.id; legacy guest rows store 0 and only email_to.
+     * A missing row returns null: do not invent a guest (would resend after unsubscribe, #157).
+     *
+     * @param object $xpdo
+     * @param object $queue sxQueue-like
+     * @param int|null $newsletterId Defaults to the queue newsletter_id
+     * @return object|null sxSubscriber
+     */
+    public static function subscriberForQueue($xpdo, $queue, $newsletterId = null)
+    {
+        $subscriberId = (int) $queue->get('subscriber_id');
+        if ($subscriberId > 0) {
+            $subscriber = $xpdo->getObject('sxSubscriber', $subscriberId);
+
+            return $subscriber ? $subscriber : null;
+        }
+
+        if ($newsletterId === null) {
+            $newsletterId = (int) $queue->get('newsletter_id');
+        }
+
+        $email = trim((string) $queue->get('email_to'));
+        if ($email === '') {
+            return null;
+        }
+
+        $guest = $xpdo->newObject('sxSubscriber');
+        $guest->fromArray(array(
+            'newsletter_id' => (int) $newsletterId,
+            'user_id'       => 0,
+            'email'         => $email,
+        ), '', true, true);
+
+        return $guest;
+    }
 }

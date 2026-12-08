@@ -72,6 +72,14 @@ class UnsubscribeResolveTest extends TestCase
         $this->assertSame(22, (int) $resolved->get('id'));
     }
 
+    public function testForCodeReturnsNullForUnknownCode()
+    {
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 10);
+
+        $this->assertNull(sxUnsubscribeResolve::forCode($this->modx, 'missing', $newsletter));
+    }
+
     public function testTemplateIncludesNewsletterIdQueryParam()
     {
         $template = file_get_contents(
@@ -87,11 +95,12 @@ class UnsubscribeResolveTest extends TestCase
 
     public function testSnippetResolvesByCodeBeforeUnsubscribe()
     {
-        $snippet = file_get_contents(
-            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
-        );
+        $base = dirname(__DIR__, 2) . '/core/components/sendex/';
+        $snippet = file_get_contents($base . 'elements/snippets/snippet.sendex.php');
+        $flow = file_get_contents($base . 'model/sendex/sxunsubscribeflow.class.php');
 
-        $this->assertStringContainsString('sxUnsubscribeResolve::forCode', $snippet);
+        $this->assertStringContainsString('sxUnsubscribeFlow::handle', $snippet);
+        $this->assertStringContainsString('sxUnsubscribeResolve::forCode', $flow);
         $this->assertStringContainsString("case 'unsubscribe':", $snippet);
         $this->assertStringContainsString(
             'sxSubscribeAjaxResponse::isCodeUnsubscribeRequest',

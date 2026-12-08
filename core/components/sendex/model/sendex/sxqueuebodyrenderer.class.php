@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__FILE__) . '/sxnewsletterqueueusers.class.php';
+require_once dirname(__FILE__) . '/sxqueuelink.class.php';
 
 /**
  * Render queue email body at send time for compact rows (#64).
@@ -43,7 +44,7 @@ class sxQueueBodyRenderer
             return false;
         }
 
-        $subscriber = self::resolveSubscriber($xpdo, $queue, $newsletterId);
+        $subscriber = sxQueueLink::subscriberForQueue($xpdo, $queue, $newsletterId);
         if (!$subscriber) {
             return false;
         }
@@ -66,7 +67,7 @@ class sxQueueBodyRenderer
             return self::RENDER_ERROR_NEWSLETTER_MISSING;
         }
 
-        $subscriber = self::resolveSubscriber($xpdo, $queue, $newsletterId);
+        $subscriber = sxQueueLink::subscriberForQueue($xpdo, $queue, $newsletterId);
         if (!$subscriber) {
             return self::RENDER_ERROR_SUBSCRIBER_MISSING;
         }
@@ -174,6 +175,11 @@ class sxQueueBodyRenderer
      */
     public static function buildUnsubscribeUrl($xpdo, $newsletter, $subscriber)
     {
+        $code = (string) $subscriber->get('code');
+        if ($code === '') {
+            return '';
+        }
+
         $resourceId = (int) $xpdo->getOption('sendex_unsubscribe_page', null, 0);
         if ($resourceId <= 0) {
             $resourceId = (int) $xpdo->getOption('site_start');
@@ -185,7 +191,7 @@ class sxQueueBodyRenderer
         $params = array(
             'sx_action'     => 'unsubscribe',
             'newsletter_id' => (int) $newsletter->get('id'),
-            'code'          => (string) $subscriber->get('code'),
+            'code'          => $code,
         );
 
         $url = $xpdo->makeUrl($resourceId, '', $params, 'full');
@@ -218,40 +224,6 @@ class sxQueueBodyRenderer
             '[[~$1',
             $body
         );
-    }
-
-    /**
-     * @param object $xpdo
-     * @param object $queue sxQueue-like
-     * @param int $newsletterId
-     * @return sxSubscriber|null
-     */
-    protected static function resolveSubscriber($xpdo, $queue, $newsletterId)
-    {
-        $subscriberId = (int) self::field($queue, 'subscriber_id');
-        if ($subscriberId > 0) {
-            /** @var sxSubscriber|null $subscriber */
-            $subscriber = $xpdo->getObject('sxSubscriber', $subscriberId);
-
-            // Missing row: do not invent a guest (would resend after unsubscribe, #157).
-            return $subscriber ? $subscriber : null;
-        }
-
-        // Legacy compact/guest rows store subscriber_id = 0 and only email_to.
-        $email = trim((string) self::field($queue, 'email_to'));
-        if ($email === '') {
-            return null;
-        }
-
-        /** @var sxSubscriber $guest */
-        $guest = $xpdo->newObject('sxSubscriber');
-        $guest->fromArray(array(
-            'newsletter_id' => $newsletterId,
-            'user_id'       => 0,
-            'email'         => $email,
-        ), '', true, true);
-
-        return $guest;
     }
 
     /**

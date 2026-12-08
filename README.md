@@ -150,6 +150,10 @@ The page must call `[[!Sendex? &id=...]]` (any newsletter id is fine). Query par
 
 Default letter template uses `[[+unsubscribe_url]]` (built at send time via `makeUrl` on `sendex_unsubscribe_page` or `site_start`). Do **not** nest `[[++site_start]]` inside `[[~…]]` — that becomes `[[~[[57]]]]` and logs "Bad link tag".
 
+By default a plain GET on this link only renders the confirmation form: mail link scanners (Safe Links, Mimecast) open links in advance and must not unsubscribe the recipient. The subscriber is removed after the form is submitted. Set `sendex_unsubscribe_require_confirm` to `No` to restore immediate unsubscribe on GET.
+
+Letters also carry RFC 8058 headers: `List-Unsubscribe` with the same URL, and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` when the unsubscribe URL is HTTPS. Mail clients that support one-click send a POST to that URL and unsubscribe without opening the page.
+
 ## Cron
 
 Process the queue from the site root (or adjust the path):

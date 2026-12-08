@@ -68,6 +68,16 @@ class SnippetPrgRedirectContractTest extends TestCase
         $this->assertStringContainsString('sxSubscribeAjaxResponse::send', $this->source);
     }
 
+    public function testSnippetConfirmsUnsubscribeOnGetInsteadOfRemoving()
+    {
+        $this->assertStringContainsString('sxUnsubscribeRequest::mode', $this->source);
+        $this->assertStringContainsString('sxUnsubscribeFlow::handle', $this->source);
+        $this->assertStringContainsString("unsubscribeResult['confirm']", $this->source);
+        $this->assertStringContainsString('sendex_unsubscribe_require_confirm', $this->source);
+        $this->assertStringContainsString('$showUnsubscribeConfirm', $this->source);
+        $this->assertStringContainsString('!$showUnsubscribeConfirm', $this->source);
+    }
+
     public function testSnippetReturnsStringWhenResourceMissing()
     {
         $this->assertStringContainsString('Cannot redirect: $modx->resource is null', $this->source);

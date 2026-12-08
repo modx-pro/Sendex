@@ -16,6 +16,8 @@ if (!($Sendex instanceof Sendex)) {
 
 require_once $corePath . 'model/sendex/sxuserprofile.class.php';
 require_once $corePath . 'model/sendex/sxunsubscriberesolve.class.php';
+require_once $corePath . 'model/sendex/sxunsubscriberequest.class.php';
+require_once $corePath . 'model/sendex/sxunsubscribeflow.class.php';
 require_once $corePath . 'model/sendex/sxsubscribeconfirm.class.php';
 require_once $corePath . 'model/sendex/sxsubscribeajaxresponse.class.php';
 require_once $corePath . 'model/sendex/sxsubscribecsrf.class.php';
@@ -50,12 +52,28 @@ if (!$newsletter->active && empty($showInactive) && !$isCodeUnsubscribeRequest) 
     return $modx->lexicon('sendex_newsletter_err_disabled');
 }
 
-$placeholders = $newsletter->toArray();
-$placeholders['message'] = '';
-$placeholders['class'] = '';
-$placeholders['error'] = 0;
-$placeholders['widget_key'] = $widgetKey;
-$placeholders['csrf_token'] = $csrfRequired ? sxSubscribeCsrf::token($modx) : '';
+// #180: a plain GET from the letter only shows the confirmation form; mail
+// link scanners (Safe Links, Mimecast) must not unsubscribe the recipient.
+$requireUnsubscribeConfirm = sxSubscribeAjaxResponse::parseEnabled(
+    $modx->getOption('sendex_unsubscribe_require_confirm', $scriptProperties, true),
+    true
+);
+$unsubscribeMode = sxUnsubscribeRequest::mode($_REQUEST, $_SERVER, $requireUnsubscribeConfirm);
+$isOneClickUnsubscribe = $unsubscribeMode === sxUnsubscribeRequest::MODE_ONE_CLICK;
+$showUnsubscribeConfirm = false;
+
+// Shared widget placeholders: initial render and code-unsubscribe path.
+$widgetPlaceholders = function (array $fields) use ($modx, $widgetKey, $csrfRequired) {
+    return array_merge($fields, array(
+        'message'    => '',
+        'class'      => '',
+        'error'      => 0,
+        'widget_key' => $widgetKey,
+        'csrf_token' => $csrfRequired ? sxSubscribeCsrf::token($modx) : '',
+    ));
+};
+
+$placeholders = $widgetPlaceholders($newsletter->toArray());
 
 $newsletterId = (int) $id;
 $handlesRequest = !empty($_REQUEST['sx_action'])
@@ -212,38 +230,44 @@ if ($handlesRequest) {
                 }
                 break;
             case 'unsubscribe':
-                if (!empty($_REQUEST['code'])) {
-                    $code = $_REQUEST['code'];
-                    $target = sxUnsubscribeResolve::forCode($modx, $code, $newsletter);
-                    if ($target) {
-                        $newsletter = $target;
-                        $placeholders = array_merge(
-                            $newsletter->toArray(),
-                            array(
-                                'message' => '',
-                                'class'   => '',
-                                'error'   => 0,
-                                'widget_key' => $widgetKey,
-                                'csrf_token' => $csrfRequired ? sxSubscribeCsrf::token($modx) : '',
-                            )
+                $code = isset($_REQUEST['code']) && is_string($_REQUEST['code'])
+                    ? trim($_REQUEST['code'])
+                    : '';
+                if ($code !== '') {
+                    $unsubscribeResult = sxUnsubscribeFlow::handle(
+                        $modx,
+                        $newsletter,
+                        $code,
+                        $unsubscribeMode,
+                        $eventSource
+                    );
+                    $newsletter = $unsubscribeResult['newsletter'];
+                    $placeholders = $widgetPlaceholders($newsletter->toArray());
+                    // Request data must not break out of the hidden input (#180).
+                    $placeholders['code'] = htmlspecialchars($code, ENT_QUOTES, 'UTF-8');
+                    if ($isAuthenticated) {
+                        $placeholders = sxUserProfile::authenticatedPlaceholders(
+                            $modx,
+                            $modx->user,
+                            $placeholders
                         );
-                        if ($isAuthenticated) {
-                            $placeholders = sxUserProfile::authenticatedPlaceholders(
-                                $modx,
-                                $modx->user,
-                                $placeholders
-                            );
-                        }
                     }
-                    $response = $newsletter->unSubscribe($code, $eventSource);
-                    if ($response === true) {
-                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_unsubscribed');
+                    if ($unsubscribeResult['message'] !== '') {
+                        $placeholders['message'] = $unsubscribeResult['message'];
+                        $placeholders['error'] = $unsubscribeResult['error'];
+                    }
+
+                    if ($unsubscribeResult['confirm']) {
+                        $showUnsubscribeConfirm = true;
+                        break;
+                    }
+
+                    if ($unsubscribeResult['unsubscribed']) {
                         $params['sx_unsubscribed'] = 1;
-                    } else {
-                        $placeholders['message'] = is_string($response)
-                            ? $response
-                            : $modx->lexicon('sendex_subscriber_err_remove');
-                        $placeholders['error'] = 1;
+                    }
+                    if ($isOneClickUnsubscribe) {
+                        // RFC 8058 expects a 2xx response, not a redirect (#180).
+                        return $placeholders['message'];
                     }
                 }
                 unset($params['code'], $params['newsletter_id']);
@@ -252,7 +276,7 @@ if ($handlesRequest) {
     }
 
     unset($params['sx_action']);
-    if (!$isAjax && $handlesRequest) {
+    if (!$isAjax && $handlesRequest && !$showUnsubscribeConfirm) {
         if (empty($modx->resource)) {
             $modx->log(
                 MODX_LOG_LEVEL_ERROR,
@@ -291,7 +315,10 @@ if (!empty($placeholders['message'])) {
         : $modx->getOption('msgClass', $scriptProperties, 'active');
 }
 
-if ($isAuthenticated && ($subscriberId = $newsletter->isSubscribed($modx->user->id))) {
+if ($showUnsubscribeConfirm) {
+    // Email unsubscribe link: show the confirmation form instead of the guest subscribe form (#180).
+    $output = $modx->getChunk($tplUnsubscribe, $placeholders);
+} elseif ($isAuthenticated && ($subscriberId = $newsletter->isSubscribed($modx->user->id))) {
     if ($subscriber = $modx->getObject('sxSubscriber', $subscriberId)) {
         $placeholders = array_merge($subscriber->toArray(), $placeholders);
     }

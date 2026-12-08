@@ -332,4 +332,21 @@ class QueueBodyRendererTest extends TestCase
         $this->assertStringContainsString('id=12', $url);
         $this->assertStringNotContainsString('id=57', $url);
     }
+
+    public function testBuildUnsubscribeUrlReturnsEmptyWithoutCode()
+    {
+        $this->modx->options['site_start'] = 57;
+
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 1);
+
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 2,
+            'newsletter_id' => 1,
+            'email'         => 'a@example.com',
+        ));
+
+        $this->assertSame('', sxQueueBodyRenderer::buildUnsubscribeUrl($this->modx, $newsletter, $subscriber));
+    }
 }

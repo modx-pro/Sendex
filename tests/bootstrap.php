@@ -16,6 +16,7 @@ require_once __DIR__ . '/Stubs/modMail.php';
 require_once __DIR__ . '/Stubs/xPDO.php';
 require_once __DIR__ . '/Stubs/sxSubscriber.php';
 require_once __DIR__ . '/Stubs/sxQueue.php';
+require_once __DIR__ . '/Stubs/FakeMailer.php';
 require_once __DIR__ . '/Stubs/FakeMail.php';
 require_once __DIR__ . '/Stubs/FakeCacheManager.php';
 require_once __DIR__ . '/Stubs/FakeModX.php';

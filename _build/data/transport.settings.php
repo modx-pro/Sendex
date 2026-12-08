@@ -33,6 +33,12 @@ $tmp = [
         'key'   => 'sendex_csrf_protect',
         'area'  => 'sendex_main',
     ),
+    'unsubscribe_require_confirm' => array(
+        'xtype' => 'combo-boolean',
+        'value' => true,
+        'key'   => 'sendex_unsubscribe_require_confirm',
+        'area'  => 'sendex_main',
+    ),
     'queue_max_attempts' => array(
         'xtype' => 'numberfield',
         'value' => 5,

@@ -77,6 +77,28 @@ class sxModxCompat
     }
 
     /**
+     * Add a custom header to a modPHPMailer-like instance, across MODX 2/3.
+     *
+     * @param object $mail
+     * @param string $name
+     * @param string $value
+     * @return bool
+     */
+    public static function addMailHeader($mail, $name, $value)
+    {
+        if (!is_object($mail) || !isset($mail->mailer) || !is_object($mail->mailer)) {
+            return false;
+        }
+        if (!method_exists($mail->mailer, 'addCustomHeader')) {
+            return false;
+        }
+
+        $mail->mailer->addCustomHeader($name, $value);
+
+        return true;
+    }
+
+    /**
      * @param object $modx
      * @return bool
      */
