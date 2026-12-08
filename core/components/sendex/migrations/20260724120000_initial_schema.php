@@ -45,7 +45,9 @@ class InitialSchema extends AbstractMigration
      */
     protected function bootModx()
     {
-        require_once dirname(__DIR__) . '/model/sendex/sxmodxboot.class.php';
+        if (!class_exists('sxModxBoot', false)) {
+            require_once dirname(__DIR__) . '/model/sendex/sxmodxboot.class.php';
+        }
 
         return sxModxBoot::boot(null, array(
             'default_config_core' => dirname(__FILE__, 5) . '/config.core.php',

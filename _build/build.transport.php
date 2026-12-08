@@ -8,10 +8,12 @@ set_time_limit(0);
 
 require_once 'build.config.php';
 require_once dirname(dirname(__FILE__)) . '/core/components/' . PKG_NAME_LOWER . '/model/sendex/sxmodxboot.class.php';
+// Boot once: also defines XPDO_CLI_MODE on MODX 3 before it is read below.
+$modx = sxModxBoot::boot();
 // Refresh model (MODX 2 only — MODX 3 generator rewrites sx* maps to sendex\\sx*)
 if (file_exists('build.model.php')) {
     require_once __DIR__ . '/includes/functions.php';
-    $sendexBuildModx = sxModxBoot::boot();
+    $sendexBuildModx = $modx;
     $sendexModelDir = dirname(dirname(__FILE__)) . '/core/components/' . PKG_NAME_LOWER . '/model/' . PKG_NAME_LOWER;
     if (sendexPrepareModelForBuild($sendexBuildModx, $sendexModelDir)) {
         require_once 'build.model.php';
@@ -41,7 +43,6 @@ require_once $sources['build'] . '/includes/functions.php';
 if (!XPDO_CLI_MODE) {
     echo '<pre>';
 }
-$modx = sxModxBoot::boot();
 $modx->setLogLevel(modX::LOG_LEVEL_INFO);
 $modx->setLogTarget('ECHO');
 $modx->getService('error', 'error.modError');

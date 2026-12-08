@@ -6,7 +6,9 @@
  * Uses MODX database settings. CLI: vendor/bin/phinx migrate -c phinx.php
  */
 
-require_once __DIR__ . '/model/sendex/sxmodxboot.class.php';
+if (!class_exists('sxModxBoot', false)) {
+    require_once __DIR__ . '/model/sendex/sxmodxboot.class.php';
+}
 require_once __DIR__ . '/model/sendex/sxphinxconfig.class.php';
 
 // Reuse $modx when Phinx runs from the package resolver; boot it for CLI.

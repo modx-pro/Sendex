@@ -1,6 +1,10 @@
 <?php
 
-require_once __DIR__ . '/sxmodxconfigpath.class.php';
+// The same class may be loaded from the source tree and the installed package
+// in one process (build + auto-install resolver, #177).
+if (!class_exists('sxModxConfigPath', false)) {
+    require_once __DIR__ . '/sxmodxconfigpath.class.php';
+}
 
 /**
  * Single MODX boot for CLI tools, migrations, cron and build scripts (#177).
@@ -54,6 +58,11 @@ class sxModxBoot
         }
 
         $class = self::loadModxClass();
+
+        // MODX 2 defines this while loading modx.class.php; MODX 3 autoload does not.
+        if (PHP_SAPI === 'cli' && !defined('XPDO_CLI_MODE')) {
+            define('XPDO_CLI_MODE', true);
+        }
 
         /** @var object $modx */
         $modx = new $class();
