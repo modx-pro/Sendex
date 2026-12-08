@@ -313,13 +313,28 @@ it_check(
     'Sendex plugin is installed'
 );
 
-it_check(
-    (int) it_scalar(
-        'SELECT COUNT(*) FROM ' . it_core_table('modMenu') . ' WHERE text = ?',
-        array('sendex')
-    ) > 0,
-    'sendex manager menu is installed'
+$modxMajor = it_modx_major(it_modx());
+$menu = it_one(
+    'SELECT action, permissions' . ($modxMajor >= 3 ? ', namespace' : '')
+    . ' FROM ' . it_core_table('modMenu') . ' WHERE text = ?',
+    array('sendex')
 );
+if (it_check($menu !== null, 'sendex manager menu is installed')) {
+    it_equals('view_document', (string) $menu['permissions'], 'sendex menu permission');
+    if ($modxMajor >= 3) {
+        it_equals('index', (string) $menu['action'], 'sendex menu action (MODX 3)');
+        it_equals('sendex', (string) $menu['namespace'], 'sendex menu namespace (MODX 3)');
+    } else {
+        $menuAction = it_one(
+            'SELECT namespace, controller FROM ' . it_core_table('modAction') . ' WHERE id = ?',
+            array((int) $menu['action'])
+        );
+        if (it_check($menuAction !== null, 'sendex menu action exists (MODX 2)')) {
+            it_equals('sendex', (string) $menuAction['namespace'], 'sendex action namespace (MODX 2)');
+            it_equals('index', (string) $menuAction['controller'], 'sendex action controller (MODX 2)');
+        }
+    }
+}
 
 $chunks = array(
     'tpl.Sendex.subscribe.auth',
