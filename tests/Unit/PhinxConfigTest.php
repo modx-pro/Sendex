@@ -33,6 +33,18 @@ class PhinxConfigTest extends TestCase
         $this->assertSame('sendex_migrations', sxPhinxConfig::migrationTableName(''));
     }
 
+    public function testPhinxConfigBootsThroughSharedHelper(): void
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/phinx.php'
+        );
+
+        $this->assertStringContainsString('sxModxBoot::boot', $source);
+        $this->assertStringContainsString('default_config_core', $source);
+        $this->assertStringNotContainsString('new modX()', $source);
+        $this->assertStringNotContainsString('model/modx/modx.class.php', $source);
+    }
+
     public function testBuildDbConfigPrefersDsnCharset(): void
     {
         $modx = new class {

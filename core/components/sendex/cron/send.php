@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__) . '/model/sendex/sxmodxconfigpath.class.php';
+require_once dirname(__DIR__) . '/model/sendex/sxmodxboot.class.php';
 
 if (!sxModxConfigPath::corePathDefined() || !defined('MODX_CONFIG_KEY')) {
     $env = getenv('MODX_CONFIG_CORE');
@@ -34,7 +35,13 @@ if (!is_file($configFile)) {
     exit(1);
 }
 require_once $configFile;
-require_once MODX_CONNECTORS_PATH . 'index.php';
+
+try {
+    $modx = sxModxBoot::boot();
+} catch (RuntimeException $e) {
+    fwrite(STDERR, "Sendex cron: " . $e->getMessage() . "\n");
+    exit(1);
+}
 
 $corePath = $modx->getOption('sendex_core_path', null, $modx->getOption('core_path') . 'components/sendex/');
 require_once $corePath . 'bootstrap.php';
