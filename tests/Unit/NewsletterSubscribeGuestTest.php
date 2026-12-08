@@ -76,6 +76,9 @@ class NewsletterSubscribeGuestTest extends TestCase
         $withoutConfirm = $this->newsletter->subscribeGuest('guest@example.com', 0, 1800, false);
 
         $this->assertSame('already', $withConfirm['status']);
+        $this->assertArrayNotHasKey('hash', $withConfirm);
+        // An existing subscriber must not get a second confirmation hash/email.
+        $this->assertSame(array(), $this->modx->registryEntries);
         $this->assertSame('subscribed', $withoutConfirm['status']);
     }
 
