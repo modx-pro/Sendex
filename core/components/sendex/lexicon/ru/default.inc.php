@@ -39,6 +39,10 @@ $_lang['sendex_newsletter_send'] = 'Отправить подписчикам';
 $_lang['sendex_newsletter_send_confirm'] = 'Поставить всех подписчиков в очередь и отправить ожидающие письма?';
 $_lang['sendex_newsletter_send_success'] = 'В очередь: [[+queued]], отправлено: [[+sent]], пропущено: [[+skipped]].';
 $_lang['sendex_newsletter_err_template'] = 'Вы должны выбрать шаблон.';
+$_lang['sendex_newsletter_err_template_nf'] = 'Выбранный шаблон не существует.';
+$_lang['sendex_newsletter_err_name_long'] = 'Название рассылки не должно быть длиннее [[+max]] символов.';
+$_lang['sendex_newsletter_err_email_invalid'] = 'Поле «[[+field]]» должно содержать корректный email.';
+$_lang['sendex_newsletter_save_first'] = 'Сохраните рассылку перед отправкой подписчикам.';
 
 $_lang['sendex_newsletters_remove'] = 'Удалить подписки';
 $_lang['sendex_newsletters_remove_confirm'] = 'Вы уверены, что хотите удалить выбранные подписки?';

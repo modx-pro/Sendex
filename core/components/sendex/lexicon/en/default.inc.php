@@ -39,6 +39,10 @@ $_lang['sendex_newsletter_send'] = 'Send to subscribers';
 $_lang['sendex_newsletter_send_confirm'] = 'Queue all subscribers and send pending emails for this newsletter?';
 $_lang['sendex_newsletter_send_success'] = 'Queued [[+queued]] letter(s), sent [[+sent]], skipped [[+skipped]].';
 $_lang['sendex_newsletter_err_template'] = 'You must select template.';
+$_lang['sendex_newsletter_err_template_nf'] = 'The selected template does not exist.';
+$_lang['sendex_newsletter_err_name_long'] = 'The newsletter name must not be longer than [[+max]] characters.';
+$_lang['sendex_newsletter_err_email_invalid'] = 'The "[[+field]]" field must contain a valid email address.';
+$_lang['sendex_newsletter_save_first'] = 'Save the newsletter before sending it to subscribers.';
 
 $_lang['sendex_newsletters_remove'] = 'Remove newsletters';
 $_lang['sendex_newsletters_remove_confirm'] = 'Are you sure you want to remove selected newsletter?';
