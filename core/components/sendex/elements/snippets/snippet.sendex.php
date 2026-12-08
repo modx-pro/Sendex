@@ -153,14 +153,7 @@ if ($handlesRequest) {
                     }
                 } elseif (!empty($_REQUEST['email'])) {
                     $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
-                    $isConfirmRateLimited = $requireConfirm
-                        && sxSubscriberMatch::isValidEmail($email)
-                        && sxSubscribeRegistry::isConfirmRateLimited($modx, $email, $confirmRateLimit);
-                    if ($isConfirmRateLimited) {
-                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
-                        $placeholders['error'] = 1;
-                        break;
-                    }
+                    $clientIp = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
                     // Guest branch: never pass mgr session user id when web is anonymous (#164).
                     $guestResult = $newsletter->subscribeGuest(
                         $email,
@@ -183,7 +176,15 @@ if ($handlesRequest) {
                         $placeholders['message'] = $guestResult['message'];
                         $placeholders['error'] = 1;
                     } elseif ($guestResult['status'] === 'confirm') {
-                        if (!sxSubscribeRegistry::claimConfirmRateLimit($modx, $email, $confirmRateLimit)) {
+                        // Locked claim: per newsletter + optional IP window (#181).
+                        $claimed = sxSubscribeRegistry::claimConfirmRateLimit(
+                            $modx,
+                            $email,
+                            $confirmRateLimit,
+                            $newsletterId,
+                            $clientIp
+                        );
+                        if (!$claimed) {
                             $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
                             $placeholders['error'] = 1;
                         } else {
@@ -199,7 +200,7 @@ if ($handlesRequest) {
                             $placeholders['email_body'] = $modx->getChunk($tplActivate, $placeholders);
                             $response = $Sendex->sendEmail($email, $placeholders);
                             if ($response !== true) {
-                                sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email);
+                                sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId);
                                 $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_send');
                                 $placeholders['error'] = 1;
                             } else {

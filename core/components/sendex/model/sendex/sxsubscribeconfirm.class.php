@@ -36,7 +36,7 @@ class sxSubscribeConfirm
             return max(0, (int) $scriptProperties['confirmRateLimit']);
         }
 
-        return max(0, (int) $modx->getOption('sendex_confirm_rate_limit', null, 0));
+        return max(0, (int) $modx->getOption('sendex_confirm_rate_limit', null, 60));
     }
 
     /**
