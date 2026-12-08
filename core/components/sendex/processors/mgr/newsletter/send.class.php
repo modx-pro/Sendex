@@ -1,6 +1,8 @@
 <?php
 
 require_once dirname(__DIR__) . '/sendexprocessor.class.php';
+require_once dirname(dirname(dirname(dirname(__FILE__))))
+    . '/model/sendex/sxqueuesender.class.php';
 
 /**
  * Queue all subscribers and send pending queue rows for one newsletter (#29).
@@ -28,22 +30,24 @@ class sxNewsletterSendProcessor extends sxSendexProcessor
             return $this->failure($this->modx->lexicon('sendex_newsletter_err_nf'));
         }
 
-        $result = $newsletter->sendToSubscribers();
-        if (!$result['success']) {
-            return $this->failure($this->escapeHtml($result['message']), array(
-                'queued'  => $result['queued'],
-                'sent'    => $result['sent'],
-                'skipped' => $result['skipped'],
-                'failed'  => $result['failed'],
-            ));
+        $options = array(
+            'limit' => (int) $this->modx->getOption('sendex_queue_limit', null, 100, true),
+        );
+        // The mgr progress loop calls the processor repeatedly: queue once, then only send (#179).
+        if ($this->getProperty('skip_queue')) {
+            $options['skipQueue'] = true;
         }
 
-        return $this->success($result['message'], array(
-            'queued'  => $result['queued'],
-            'sent'    => $result['sent'],
-            'skipped' => $result['skipped'],
-            'failed'  => $result['failed'],
-        ));
+        $result = $newsletter->sendToSubscribers($options);
+        $data = array_merge(
+            array('queued' => $result['queued']),
+            sxQueueSender::summary($result)
+        );
+        if (!$result['success']) {
+            return $this->failure($this->escapeHtml($result['message']), $data);
+        }
+
+        return $this->success($result['message'], $data);
     }
 }
 

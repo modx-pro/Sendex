@@ -76,6 +76,21 @@ class QueueSendProcessorTest extends TestCase
         $this->assertTrue($this->hasQueueId(2), 'stopOnError must not send the second row');
     }
 
+    public function testSendAllProcessorRespectsQueueLimitAndReportsRemaining()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+        $this->addQueue(3);
+        $this->modx->options['sendex_queue_limit'] = 1;
+
+        $processor = new sxQueueSendAllProcessor($this->modx);
+        $response = $processor->process();
+
+        $this->assertTrue($response['success']);
+        $this->assertSame(1, $response['object']['sent']);
+        $this->assertSame(2, $response['object']['remaining']);
+    }
+
     public function testProcessorsDelegateToQueueSender()
     {
         $send = file_get_contents(

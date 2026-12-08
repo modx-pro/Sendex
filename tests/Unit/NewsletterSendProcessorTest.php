@@ -61,6 +61,46 @@ class NewsletterSendProcessorTest extends TestCase
         $this->assertSame(2, $response['object']['sent']);
     }
 
+    public function testPassesQueueLimitAndSendOnlyToDispatch()
+    {
+        $newsletter = new class ($this->modx) extends TestableNewsletter {
+            /** @var array */
+            public $lastOptions = array();
+
+            /**
+             * @param array $options
+             * @return array
+             */
+            public function sendToSubscribers(array $options = array())
+            {
+                $this->lastOptions = $options;
+
+                return array(
+                    'success'   => true,
+                    'message'   => 'ok',
+                    'queued'    => 1,
+                    'sent'      => 1,
+                    'skipped'   => 0,
+                    'failed'    => 0,
+                    'remaining' => 2,
+                );
+            }
+        };
+        $newsletter->set('id', 10);
+        $this->modx->newsletters[10] = $newsletter;
+
+        $processor = new sxNewsletterSendProcessor($this->modx, array(
+            'id'         => 10,
+            'skip_queue' => 1,
+        ));
+        $response = $processor->process();
+
+        $this->assertTrue($response['success']);
+        $this->assertTrue($newsletter->lastOptions['skipQueue']);
+        $this->assertSame(100, $newsletter->lastOptions['limit']);
+        $this->assertSame(2, $response['object']['remaining']);
+    }
+
     public function testFailureMessageIsEscaped()
     {
         $newsletter = new class ($this->modx) extends TestableNewsletter {

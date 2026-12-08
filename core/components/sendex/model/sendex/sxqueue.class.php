@@ -4,6 +4,13 @@ require_once dirname(__FILE__) . '/sxqueuesender.class.php';
 
 class sxQueue extends xPDOSimpleObject
 {
+    /**
+     * Set by callers that already preloaded duplicates for a batch (#179).
+     *
+     * @var bool
+     */
+    public $skipDuplicateCheck = false;
+
     /** {inheritDoc} */
     public function save($cacheFlag = null)
     {
@@ -15,7 +22,7 @@ class sxQueue extends xPDOSimpleObject
 
         // Skip insert when a pending duplicate already exists (dedup).
         // Return true so callers can distinguish "already present" from save failure.
-        if ($this->isNew() && $this->hasPendingDuplicate($hash)) {
+        if (!$this->skipDuplicateCheck && $this->isNew() && $this->hasPendingDuplicate($hash)) {
             return true;
         }
 
