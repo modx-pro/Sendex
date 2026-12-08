@@ -23,7 +23,7 @@ $tmp = [
     ),
     'confirm_rate_limit' => array(
         'xtype' => 'textfield',
-        'value' => 0,
+        'value' => 60,
         'key'   => 'sendex_confirm_rate_limit',
         'area'  => 'sendex_main',
     ),

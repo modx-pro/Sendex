@@ -71,4 +71,37 @@ class SubscribeRegistryTest extends TestCase
 
         $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
     }
+
+    public function testConfirmRateLimitIsPerNewsletter(): void
+    {
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1));
+        $this->assertFalse(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1));
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 2),
+            'Another newsletter must not be blocked by the first one'
+        );
+    }
+
+    public function testConfirmRateLimitBlocksSecondAddressFromSameIp(): void
+    {
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, '203.0.113.5')
+        );
+        $this->assertFalse(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'b@example.com', 60, 1, '203.0.113.5')
+        );
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'b@example.com', 60, 1, '203.0.113.6'),
+            'Another IP must not be blocked'
+        );
+    }
+
+    public function testParallelClaimOnlyOneWins(): void
+    {
+        $first = sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'race@example.com', 60, 1);
+        $second = sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'race@example.com', 60, 1);
+
+        $this->assertTrue($first);
+        $this->assertFalse($second);
+    }
 }

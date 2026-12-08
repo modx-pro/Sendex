@@ -59,23 +59,20 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString("\$placeholders['error'] = 1;", $source);
     }
 
-    public function testSnippetValidatesGuestEmailBeforeRateLimit()
+    public function testSnippetClaimsConfirmRateLimitWithNewsletterAndIp()
     {
         $source = file_get_contents(
             dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
         );
 
-        $validatePos = strpos($source, 'sxSubscriberMatch::isValidEmail($email)');
-        $this->assertNotFalse($validatePos);
-        $this->assertLessThan(
-            strpos($source, 'sxSubscribeRegistry::isConfirmRateLimited'),
-            $validatePos,
-            'Guest email must be validated before the confirm rate-limit registry read'
-        );
-        $this->assertMatchesRegularExpression(
-            '/\$isConfirmRateLimited = \$requireConfirm\s*'
-            . '&& sxSubscriberMatch::isValidEmail\(\$email\)\s*'
-            . '&& sxSubscribeRegistry::isConfirmRateLimited/',
+        // The unlocked destructive pre-check was removed (#181): the locked claim owns the decision.
+        $this->assertStringNotContainsString('$isConfirmRateLimited = $requireConfirm', $source);
+        $this->assertStringContainsString('sxSubscribeRegistry::claimConfirmRateLimit(', $source);
+        $this->assertStringContainsString('$confirmRateLimit,', $source);
+        $this->assertStringContainsString('$newsletterId,', $source);
+        $this->assertStringContainsString('$clientIp', $source);
+        $this->assertStringContainsString(
+            "sxSubscribeRegistry::releaseConfirmRateLimit(\$modx, \$email, \$newsletterId)",
             $source
         );
     }
