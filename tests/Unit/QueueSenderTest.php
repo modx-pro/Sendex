@@ -130,6 +130,68 @@ class QueueSenderTest extends TestCase
         $this->assertSame(array(1), $seen);
     }
 
+    public function testFlushReportsRemainingUpperBound()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+        $this->addQueue(3);
+
+        $modx = $this->modx;
+        $stats = sxQueueSender::flush($this->modx, array(
+            'limit'  => 2,
+            'sendFn' => function ($queue) use ($modx) {
+                $modx->removeCollection('sxQueue', array('id' => $queue->get('id')));
+
+                return true;
+            },
+        ));
+
+        $this->assertSame(2, $stats['sent']);
+        $this->assertSame(1, $stats['remaining']);
+    }
+
+    public function testFlushMemoizesNewsletterAndTemplatePerBatch()
+    {
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 10);
+        $newsletter->set('template', 1);
+        $this->modx->newsletters[10] = $newsletter;
+        $this->modx->templates[1] = new modTemplate();
+
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 1,
+            'newsletter_id' => 10,
+            'user_id'       => 0,
+            'email'         => 'a@example.com',
+            'code'          => 'abc',
+        ));
+        $this->modx->subscribers[] = $subscriber;
+
+        foreach (array(1, 2, 3) as $id) {
+            $queue = new sxQueue($this->modx);
+            $queue->fromArray(array(
+                'id'              => $id,
+                'newsletter_id'   => 10,
+                'subscriber_id'   => 1,
+                'email_to'        => 'a@example.com',
+                'email_subject'   => 'Subject',
+                'email_body'      => '',
+                'email_from'      => 'from@example.com',
+                'email_from_name' => 'From',
+                'email_reply'     => 'from@example.com',
+            ));
+            $this->modx->queues[] = $queue;
+        }
+
+        $stats = sxQueueSender::flush($this->modx);
+
+        $this->assertSame(3, $stats['sent']);
+        $this->assertSame(1, $this->modx->getObjectCalls['modTemplate']);
+        // One shared memoized lookup for all three rows (#179).
+        $this->assertSame(1, $this->modx->getObjectCalls['sxNewsletter']);
+    }
+
     public function testFlushLogsNonTrueResultsWhenRequested()
     {
         $this->addQueue(5);

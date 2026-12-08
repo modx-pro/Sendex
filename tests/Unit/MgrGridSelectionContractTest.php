@@ -58,8 +58,7 @@ class MgrGridSelectionContractTest extends TestCase
     {
         $base = dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/widgets/';
         $files = array(
-            'queues.grid.js' => array('sendAll', 'removeAll', 'confirmCreateQueues'),
-            'newsletters.grid.js' => array('sendNewsletter', 'sendToSubscribers'),
+            'queues.grid.js' => array('removeAll', 'confirmCreateQueues'),
         );
 
         foreach ($files as $file => $methods) {
@@ -68,6 +67,26 @@ class MgrGridSelectionContractTest extends TestCase
             foreach ($methods as $method) {
                 $this->assertMatchesRegularExpression(
                     '/' . preg_quote($method, '/') . '\s*:\s*function[\s\S]*?confirmAjax/',
+                    $source,
+                    $file . '::' . $method
+                );
+            }
+        }
+    }
+
+    public function testBatchedSendConfirmsBeforeStartingLoop()
+    {
+        $base = dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/widgets/';
+        $files = array(
+            'queues.grid.js' => array('sendAll'),
+            'newsletters.grid.js' => array('sendNewsletter', 'sendToSubscribers'),
+        );
+
+        foreach ($files as $file => $methods) {
+            $source = file_get_contents($base . $file);
+            foreach ($methods as $method) {
+                $this->assertMatchesRegularExpression(
+                    '/' . preg_quote($method, '/') . '\s*:\s*function[\s\S]*?confirmBatches/',
                     $source,
                     $file . '::' . $method
                 );

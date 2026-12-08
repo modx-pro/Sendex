@@ -115,20 +115,16 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
     }
 
     ,sendAll: function() {
-        Sendex.utils.confirmAjax(this.getEl(), {
+        const grid = this;
+        Sendex.utils.confirmBatches({
             title: _('sendex_queues_send_all'),
             text: _('sendex_queues_send_all_confirm'),
-            url: Sendex.config.connector_url,
             params: {
                 action: 'mgr/queue/send_all'
             },
-            listeners: {
-                success: {
-                    fn: function (r) {
-                        Sendex.utils.showSuccessStatus(r);
-                        this.refresh();
-                    }, scope: this
-                }
+            onComplete: function(totals) {
+                Sendex.utils.showBatchResult(totals);
+                grid.refresh();
             }
         });
     },

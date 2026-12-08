@@ -26,6 +26,117 @@ Sendex.utils.showSuccessStatus = function(r) {
     });
 };
 
+/**
+ * Report totals of a batched send (#179).
+ * @param {Object} totals sent, skipped, failed, stopped
+ */
+Sendex.utils.showBatchResult = function(totals) {
+    totals = totals || {};
+    const stopped = !!totals.stopped;
+    MODx.msg.status({
+        title: stopped ? _('warning') : _('success'),
+        message: _(
+            stopped ? 'sendex_send_stopped' : 'sendex_send_complete',
+            {sent: totals.sent || 0, skipped: totals.skipped || 0, failed: totals.failed || 0}
+        )
+    });
+};
+
+/**
+ * Run a batched processor until it reports remaining = 0 (#179).
+ *
+ * The processor must return {sent, skipped, failed, remaining} in `object`.
+ * Cancel stops the loop after the current batch.
+ *
+ * @param {Object} config params, title, text, onComplete, url
+ */
+Sendex.utils.runBatches = function(config) {
+    config = config || {};
+    const params = Ext.apply({}, config.params || {});
+    const totals = {sent: 0, skipped: 0, failed: 0, remaining: 0};
+    let stopped = false;
+
+    Ext.Msg.show({
+        title: config.title || '',
+        msg: config.text || '',
+        progress: true,
+        progressText: '',
+        buttons: Ext.Msg.CANCEL,
+        modal: true,
+        fn: function(btn) {
+            if (btn === 'cancel') {
+                stopped = true;
+            }
+        }
+    });
+
+    const finish = function() {
+        Ext.Msg.hide();
+        if (typeof config.onComplete === 'function') {
+            totals.stopped = stopped;
+            config.onComplete(totals);
+        }
+    };
+
+    const run = function() {
+        if (stopped) {
+            finish();
+            return;
+        }
+        MODx.Ajax.request({
+            url: config.url || Sendex.config.connector_url,
+            params: params,
+            listeners: {
+                success: {fn: function(r) {
+                    const batch = (r && r.object) ? r.object : {};
+                    totals.sent += Number(batch.sent || 0);
+                    totals.skipped += Number(batch.skipped || 0);
+                    totals.failed += Number(batch.failed || 0);
+                    totals.remaining = Number(batch.remaining || 0);
+
+                    const done = totals.sent + totals.skipped + totals.failed;
+                    const total = done + totals.remaining;
+                    Ext.Msg.updateProgress(
+                        total > 0 ? done / total : 1,
+                        _('sendex_send_progress', {done: done, total: total})
+                    );
+
+                    // Queue only on the first call; later calls just deliver (#179).
+                    params.skip_queue = 1;
+                    if (totals.remaining > 0 && !stopped) {
+                        run();
+                    } else {
+                        finish();
+                    }
+                }, scope: this},
+                failure: {fn: function(r) {
+                    Ext.Msg.hide();
+                    const message = (r && r.message)
+                        || (r && r.a && r.a.result && r.a.result.message)
+                        || '';
+                    MODx.msg.status({title: _('error'), message: message});
+                }, scope: this}
+            }
+        });
+    };
+
+    run();
+};
+
+/**
+ * Confirm, then run a batched processor (#179).
+ *
+ * @param {Object} config title, text, params, onComplete, url
+ */
+Sendex.utils.confirmBatches = function(config) {
+    config = config || {};
+    Ext.Msg.confirm(config.title || '', config.text || '', function(btn) {
+        if (btn === 'yes') {
+            Sendex.utils.runBatches(config);
+        }
+    });
+};
+
 Sendex.utils.renderActions = function(value, props, row) {
     var res = [];
     for (var i in row.data.actions) {

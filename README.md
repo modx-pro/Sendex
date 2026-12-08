@@ -162,7 +162,7 @@ Process the queue from the site root (or adjust the path):
 php core/components/sendex/cron/send.php
 ```
 
-Set the batch size with the `sendex_queue_limit` system setting (default `100`).
+Set the batch size with the `sendex_queue_limit` system setting (default `100`). The same limit bounds one manager send batch: the manager keeps requesting batches with a progress bar until the queue is empty (Cancel stops after the current batch).
 
 ## Tests
 
@@ -201,6 +201,8 @@ Params: `newsletter`, `newsletter_id`, `user_id`, `email`, `subscriber`, `source
 | `sxOnQueueSend` | After successful send | No |
 | `sxOnQueueSendFailed` | After mail failure + requeue | No |
 | `sxOnQueueFlushComplete` | After `flush` batch | No |
+
+`sxOnBeforeAddQueues` receives the full `subscribers` list (and may mutate it) when a plugin is registered for the event; without listeners the list is streamed in batches. `flush` returns `sent`/`skipped`/`failed`/`remaining`; the manager loops batches while `remaining > 0`.
 
 ### Listens to (plugin.sendex.php)
 

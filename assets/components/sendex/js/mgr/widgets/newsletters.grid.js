@@ -177,20 +177,17 @@ Ext.extend(Sendex.grid.Newsletters,MODx.grid.Grid,Ext.apply({
         if (!ids) {
             return;
         }
-        Sendex.utils.confirmAjax(this.getEl(), {
+        Sendex.utils.confirmBatches({
             title: _('sendex_newsletter_send'),
             text: _('sendex_newsletter_send_confirm'),
-            url: Sendex.config.connector_url,
             params: {
                 action: 'mgr/newsletter/send',
                 id: ids[0]
             },
-            listeners: {
-                success: {fn:function(r) {
-                    Sendex.utils.showSuccessStatus(r);
-                    this.refresh();
-                },scope:this}
-            }
+            onComplete: function(totals) {
+                Sendex.utils.showBatchResult(totals);
+                this.refresh();
+            }.bind(this)
         });
     }
 }, Sendex.grid.SelectionMixin));
@@ -342,19 +339,17 @@ Ext.extend(Sendex.window.UpdateNewsletter,MODx.Window,{
         if (!id) {
             return;
         }
-        Sendex.utils.confirmAjax(this.getEl(), {
+        const win = this;
+        Sendex.utils.confirmBatches({
             title: _('sendex_newsletter_send'),
             text: _('sendex_newsletter_send_confirm'),
-            url: Sendex.config.connector_url,
             params: {
                 action: 'mgr/newsletter/send',
                 id: id
             },
-            listeners: {
-                success: {fn:function(r) {
-                    Sendex.utils.showSuccessStatus(r);
-                    this.hide();
-                },scope:this}
+            onComplete: function(totals) {
+                Sendex.utils.showBatchResult(totals);
+                win.hide();
             }
         });
     }

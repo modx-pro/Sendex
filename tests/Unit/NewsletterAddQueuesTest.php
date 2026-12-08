@@ -49,6 +49,25 @@ class NewsletterAddQueuesTest extends TestCase
         );
     }
 
+    public function testBatchPreloadsDuplicatesOnceForManySubscribers()
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            $subscriber = new sxSubscriber($this->modx);
+            $subscriber->fromArray(array(
+                'id'            => $i,
+                'newsletter_id' => 10,
+                'user_id'       => 0,
+                'email'         => 'guest' . $i . '@example.com',
+            ));
+            $this->modx->subscribers[] = $subscriber;
+        }
+
+        $this->assertSame(5, $this->newsletter->addQueues());
+        $this->assertCount(5, $this->modx->queues);
+        // One dedupe preload for the whole batch, not one getCount per row (#179).
+        $this->assertSame(1, $this->modx->getCollectionCalls['sxQueue']);
+    }
+
     public function testQueuesEmailForGuestSubscriber()
     {
         $subscriber = new sxSubscriber($this->modx);

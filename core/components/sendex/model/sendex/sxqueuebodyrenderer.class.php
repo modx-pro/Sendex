@@ -2,6 +2,7 @@
 
 require_once dirname(__FILE__) . '/sxnewsletterqueueusers.class.php';
 require_once dirname(__FILE__) . '/sxqueuelink.class.php';
+require_once dirname(__FILE__) . '/sxobjectcache.class.php';
 
 /**
  * Render queue email body at send time for compact rows (#64).
@@ -39,7 +40,7 @@ class sxQueueBodyRenderer
     {
         $newsletterId = (int) self::field($queue, 'newsletter_id');
         /** @var sxNewsletter|null $newsletter */
-        $newsletter = $xpdo->getObject('sxNewsletter', $newsletterId);
+        $newsletter = sxObjectCache::get($xpdo, 'sxNewsletter', $newsletterId);
         if (!$newsletter) {
             return false;
         }
@@ -62,7 +63,7 @@ class sxQueueBodyRenderer
     public static function renderFailureReason($xpdo, $queue)
     {
         $newsletterId = (int) self::field($queue, 'newsletter_id');
-        $newsletter = $xpdo->getObject('sxNewsletter', $newsletterId);
+        $newsletter = sxObjectCache::get($xpdo, 'sxNewsletter', $newsletterId);
         if (!$newsletter) {
             return self::RENDER_ERROR_NEWSLETTER_MISSING;
         }
@@ -73,7 +74,7 @@ class sxQueueBodyRenderer
         }
 
         $templateId = (int) $newsletter->get('template');
-        $template = $templateId > 0 ? $xpdo->getObject('modTemplate', $templateId) : null;
+        $template = sxObjectCache::get($xpdo, 'modTemplate', $templateId);
         if (!$template || !($template instanceof modTemplate)) {
             return self::RENDER_ERROR_TEMPLATE_MISSING;
         }
@@ -99,7 +100,7 @@ class sxQueueBodyRenderer
     {
         $templateId = (int) $newsletter->get('template');
         /** @var modTemplate|null $template */
-        $template = $templateId > 0 ? $xpdo->getObject('modTemplate', $templateId) : null;
+        $template = sxObjectCache::get($xpdo, 'modTemplate', $templateId);
         if (!$template || !($template instanceof modTemplate)) {
             return false;
         }

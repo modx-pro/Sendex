@@ -3,6 +3,7 @@
 require_once dirname(__FILE__) . '/sxqueuebodyrenderer.class.php';
 require_once dirname(__FILE__) . '/sxqueuelink.class.php';
 require_once dirname(__FILE__) . '/sxmodxcompat.class.php';
+require_once dirname(__FILE__) . '/sxobjectcache.class.php';
 
 /**
  * Shared newsletter mail headers + PHPMailer setup (#66).
@@ -122,7 +123,7 @@ class sxNewsletterMailer
         $newsletterId = (int) self::readField($queue, 'newsletter_id');
         $newsletter = null;
         if ($newsletterId > 0) {
-            $newsletter = $xpdo->getObject('sxNewsletter', $newsletterId);
+            $newsletter = sxObjectCache::get($xpdo, 'sxNewsletter', $newsletterId);
             if ($newsletter) {
                 $headers = self::resolveHeaders($newsletter, $xpdo);
             }

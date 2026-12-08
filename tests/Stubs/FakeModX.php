@@ -70,6 +70,9 @@ class FakeModX extends modX
     public $logs = array();
 
     /** @var array<string,object> */
+    public $events = array();
+
+    /** @var array<string,object> */
     public $systemSettings = array();
 
     /** @var array<string,modChunk> */
@@ -514,28 +517,11 @@ class FakeModX extends modX
             $where = $criteria;
         }
 
-        $ids = array();
-        if (isset($where['id:IN']) && is_array($where['id:IN'])) {
-            $ids = array_map('intval', $where['id:IN']);
-        }
-
-        $claimAvailable = false;
-        foreach ($where as $key => $value) {
-            if (is_int($key) && is_string($value) && strpos($value, 'claimed_at IS NULL') !== false) {
-                $claimAvailable = true;
-                break;
-            }
-        }
-
         $out = array();
         foreach ($this->queues as $queue) {
-            if ($ids && !in_array((int) $queue->get('id'), $ids, true)) {
-                continue;
+            if ($this->queueMatchesWhere($where, $queue)) {
+                $out[] = $queue;
             }
-            if ($claimAvailable && !$this->queueIsClaimAvailable($queue)) {
-                continue;
-            }
-            $out[] = $queue;
         }
 
         foreach ($sortby as $sort) {
@@ -557,6 +543,40 @@ class FakeModX extends modX
         }
 
         return $out;
+    }
+
+    /**
+     * @param array $where
+     * @param sxQueue $queue
+     * @return bool
+     */
+    private function queueMatchesWhere(array $where, $queue)
+    {
+        foreach ($where as $key => $value) {
+            if (is_int($key)) {
+                if (
+                    is_string($value)
+                    && strpos($value, 'claimed_at IS NULL') !== false
+                    && !$this->queueIsClaimAvailable($queue)
+                ) {
+                    return false;
+                }
+                continue;
+            }
+
+            $field = substr((string) $key, -3) === ':IN' ? substr((string) $key, 0, -3) : (string) $key;
+            if (is_array($value)) {
+                if (!in_array((string) $queue->get($field), array_map('strval', $value), true)) {
+                    return false;
+                }
+                continue;
+            }
+            if ((string) $queue->get($field) !== (string) $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -639,16 +659,10 @@ class FakeModX extends modX
     public function getCount($class, $criteria = array())
     {
         if ($class === 'sxQueue') {
+            $where = $criteria instanceof FakeQuery ? $criteria->where : (array) $criteria;
             $count = 0;
             foreach ($this->queues as $queue) {
-                $match = true;
-                foreach ($criteria as $key => $value) {
-                    if ((string) $queue->get($key) !== (string) $value) {
-                        $match = false;
-                        break;
-                    }
-                }
-                if ($match) {
+                if ($this->queueMatchesWhere($where, $queue)) {
                     $count++;
                 }
             }
@@ -685,24 +699,35 @@ class FakeModX extends modX
      */
     public function getIterator($class, $criteria = array())
     {
+        if ($class === 'sxQueue') {
+            return $this->queueCollection($criteria);
+        }
+
         if ($class !== 'sxSubscriber') {
             return array();
         }
 
-        $ids = array();
-        if (isset($criteria['id:IN']) && is_array($criteria['id:IN'])) {
-            $ids = array_map('intval', $criteria['id:IN']);
-        }
+        $where = $criteria instanceof FakeQuery
+            ? $criteria->where
+            : (is_array($criteria) ? $criteria : array());
 
         $out = array();
         foreach ($this->subscribers as $subscriber) {
-            if ($ids && !in_array((int) $subscriber->get('id'), $ids, true)) {
-                continue;
+            if ($where === array() || sxSubscriberMatch::matchesWhere($where, $subscriber)) {
+                $out[] = $subscriber;
             }
-            $out[] = $subscriber;
         }
 
         return $out;
+    }
+
+    /**
+     * @param string $name
+     * @return object|null
+     */
+    public function getEvent($name)
+    {
+        return isset($this->events[$name]) ? $this->events[$name] : null;
     }
 
     /**
