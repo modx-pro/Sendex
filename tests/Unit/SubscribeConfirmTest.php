@@ -56,4 +56,22 @@ class SubscribeConfirmTest extends TestCase
         $this->assertSame(30, sxSubscribeConfirm::rateLimitSeconds($this->modx, array()));
         $this->assertSame(0, sxSubscribeConfirm::rateLimitSeconds($this->modx, array('confirmRateLimit' => -5)));
     }
+
+    public function testEmptySnippetPropertiesFallBackToSystemSettings()
+    {
+        $this->modx->options['sendex_confirm_email'] = false;
+        $this->modx->options['sendex_confirm_rate_limit'] = 30;
+
+        $this->assertFalse(sxSubscribeConfirm::isRequired($this->modx, array('confirmEmail' => '')));
+        $this->assertSame(30, sxSubscribeConfirm::rateLimitSeconds($this->modx, array('confirmRateLimit' => '')));
+    }
+
+    public function testZeroSnippetPropertyStillOverridesSystemSetting()
+    {
+        $this->modx->options['sendex_confirm_email'] = true;
+        $this->modx->options['sendex_confirm_rate_limit'] = 30;
+
+        $this->assertFalse(sxSubscribeConfirm::isRequired($this->modx, array('confirmEmail' => '0')));
+        $this->assertSame(0, sxSubscribeConfirm::rateLimitSeconds($this->modx, array('confirmRateLimit' => '0')));
+    }
 }

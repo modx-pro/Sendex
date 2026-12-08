@@ -23,3 +23,7 @@ $_lang['setting_sendex_unsubscribe_require_confirm_desc'] = 'When enabled, openi
     . 'One-click unsubscribe (RFC 8058) sent by mail clients is not affected.';
 $_lang['setting_sendex_queue_max_attempts'] = 'Maximum queue send attempts';
 $_lang['setting_sendex_queue_max_attempts_desc'] = 'How many times cron may retry one queue email after a send error. 0 disables the limit (not recommended). After the limit is reached the queue row is removed and the failure is logged.';
+$_lang['setting_sendex_queue_limit'] = 'Queue batch size';
+$_lang['setting_sendex_queue_limit_desc'] = 'How many queue emails cron or one manager send batch processes at a time. Default 100.';
+$_lang['setting_sendex_unsubscribe_page'] = 'Unsubscribe page';
+$_lang['setting_sendex_unsubscribe_page_desc'] = 'ID of the resource that handles unsubscribe links. 0 uses the site start page.';

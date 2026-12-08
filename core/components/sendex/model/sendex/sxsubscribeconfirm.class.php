@@ -16,7 +16,8 @@ class sxSubscribeConfirm
      */
     public static function isRequired($modx, array $scriptProperties = array())
     {
-        if (array_key_exists('confirmEmail', $scriptProperties)) {
+        // An empty packaged default means "use the system setting", not "override with true".
+        if (isset($scriptProperties['confirmEmail']) && $scriptProperties['confirmEmail'] !== '') {
             return self::parseBool($scriptProperties['confirmEmail'], true);
         }
 
@@ -32,7 +33,8 @@ class sxSubscribeConfirm
      */
     public static function rateLimitSeconds($modx, array $scriptProperties = array())
     {
-        if (array_key_exists('confirmRateLimit', $scriptProperties)) {
+        // An empty packaged default means "use the system setting"; 0 stays a valid override.
+        if (isset($scriptProperties['confirmRateLimit']) && $scriptProperties['confirmRateLimit'] !== '') {
             return max(0, (int) $scriptProperties['confirmRateLimit']);
         }
 

@@ -31,6 +31,30 @@ $tmp = array(
         'type'  => 'textfield',
         'value' => 'tpl.Sendex.activate',
     ),
+    'confirmEmail'      => array(
+        'type'  => 'combo-boolean',
+        'value' => '',
+    ),
+    'confirmRateLimit'  => array(
+        'type'  => 'numberfield',
+        'value' => '',
+    ),
+    'csrfProtect'       => array(
+        'type'  => 'combo-boolean',
+        'value' => '',
+    ),
+    'loadJs'            => array(
+        'type'  => 'combo-boolean',
+        'value' => true,
+    ),
+    'widgetKey'         => array(
+        'type'  => 'textfield',
+        'value' => '',
+    ),
+    'linkTTL'           => array(
+        'type'  => 'numberfield',
+        'value' => 1800,
+    ),
 );
 
 foreach ($tmp as $k => $v) {

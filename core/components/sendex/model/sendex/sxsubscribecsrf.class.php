@@ -18,7 +18,8 @@ class sxSubscribeCsrf
      */
     public static function isRequired($modx, array $scriptProperties = array())
     {
-        if (array_key_exists('csrfProtect', $scriptProperties)) {
+        // An empty packaged default means "use the system setting", not "override with true".
+        if (isset($scriptProperties['csrfProtect']) && $scriptProperties['csrfProtect'] !== '') {
             return self::parseBool($scriptProperties['csrfProtect']);
         }
 

@@ -379,6 +379,14 @@ it_check(
     'got ' . it_export($csrf)
 );
 
+foreach (array('sendex_queue_limit', 'sendex_unsubscribe_page') as $key) {
+    $value = it_scalar(
+        'SELECT value FROM ' . it_core_table('modSystemSetting') . ' WHERE `key` = ?',
+        array($key)
+    );
+    it_check($value !== null, $key . ' is installed');
+}
+
 $signature = it_package_signature();
 $package = it_one(
     'SELECT signature, installed FROM ' . it_core_table('modTransportPackage')
