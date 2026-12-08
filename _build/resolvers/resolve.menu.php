@@ -9,7 +9,7 @@
  *
  *  - MODX 2.8: modMenu.action -> modAction(namespace=sendex, controller=index)
  *  - MODX 3.x: modMenu.action = 'index', modMenu.namespace = 'sendex'
- *  - both:     modMenu.permissions = 'view_document'
+ *  - both:     modMenu.permissions = 'sendex_view'
  *
  * User-managed fields (parent, menuindex, icon, description, params, handler) are left
  * untouched, and a missing menu row is created exactly once.
@@ -37,7 +37,7 @@ if (
 $menuText = 'sendex';
 $expectedAction = 'index';
 $expectedNamespace = 'sendex';
-$expectedPermission = 'view_document';
+$expectedPermission = 'sendex_view';
 
 $version = $modx->getVersionData();
 $majorVersion = is_array($version) && isset($version['version']) ? (int) $version['version'] : 0;

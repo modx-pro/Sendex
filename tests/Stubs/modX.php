@@ -19,6 +19,15 @@ class modX
     public $initializedContext;
 
     /**
+     * @param string $permission
+     * @return bool
+     */
+    public function hasPermission($permission)
+    {
+        return true;
+    }
+
+    /**
      * @param string $contextKey
      * @param array|null $options
      * @return bool

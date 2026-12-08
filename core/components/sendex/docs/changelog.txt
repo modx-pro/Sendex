@@ -8,10 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- [#170] Sendex ships the `SendexPolicyTemplate` access policy template with dedicated permissions `sendex_view`, `sendex_manage`, `sendex_send` and `sendex_export` (en/ru lexicons) and a ready-to-use `SendexPolicy`. The manager menu requires `sendex_view`; read processors require `sendex_view`; mutations require `sendex_manage`; sending requires `sendex_send`; subscriber export requires `sendex_export`. On install/upgrade the permissions are granted to user groups that already had view/edit access to the Sendex manager (Administrator always gets all four), so existing administrators are not locked out. Review the policies after upgrading: groups that could send before keep `sendex_send`.
 - [#180] Newsletter letters carry RFC 8058 headers: `List-Unsubscribe` with the per-recipient unsubscribe URL and, for HTTPS URLs, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. Mail clients can unsubscribe with one POST to that URL; the request is authenticated by the subscriber `code`.
 - [#179] Manager sending runs in bounded batches: `newsletter/send` and `queue/send_all` process `sendex_queue_limit` rows per request and return `sent`/`skipped`/`failed`/`remaining`; the grid keeps requesting batches with a progress bar and a Cancel button. The queue is streamed with `getIterator`, newsletter/template lookups are memoized for the duration of one flush, and `remaining` counts only rows a next batch could pick. Queue building streams subscribers in batches, preloads duplicates once per batch and inserts each batch in a transaction instead of running dedupe queries per row.
 
 ### Security
+- [#170] `subscriber/getlist` no longer dumps the whole subscriber list (email, username, fullname) to a view-only user: `limit=0` is honoured only with `sendex_export`, otherwise it is capped to one page. Sending, export, removal and queue clearing are gated by their own permissions instead of `edit_document`, so a content editor can no longer send to the whole list by default. While the Sendex policy permissions are not installed, processors keep the old `edit_document` / `view_document` fallback.
 - [#180] Opening an unsubscribe link from a letter no longer removes the subscriber: a plain GET renders the confirmation form, so mail link scanners cannot unsubscribe recipients in advance. The new `sendex_unsubscribe_require_confirm` setting (enabled by default) restores immediate GET unsubscribe when disabled.
 
 ## [2.0.3-pl] - 2026-12-07

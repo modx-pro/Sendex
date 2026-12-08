@@ -10,6 +10,7 @@ class sxSubscriberCreateProcessor extends sxSendexProcessor
     public $objectType = 'sxSubscriber';
     public $classKey = 'sxSubscriber';
     public $languageTopics = array('sendex');
+    public $permission = 'sendex_manage';
 
 
     /**

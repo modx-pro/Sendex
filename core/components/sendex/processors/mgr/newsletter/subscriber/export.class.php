@@ -6,14 +6,24 @@
  */
 
 require_once dirname(__FILE__, 5) . '/model/sendex/sxsubscribercsv.class.php';
+require_once dirname(__FILE__, 5) . '/model/sendex/sxsendexacl.class.php';
 
 class sxSubscribersExportProcessor extends modObjectProcessor
 {
     public $objectType = 'sxSubscriber';
     public $classKey = 'sxSubscriber';
     public $languageTopics = array('sendex');
-    /** Matches other newsletter mutation processors; blocks anonymous connector calls. */
-    public $permission = 'edit_document';
+    /** Exporting subscriber data is its own permission (#170). */
+    public $permission = 'sendex_export';
+
+
+    /**
+     * @return bool
+     */
+    public function checkPermissions()
+    {
+        return sxSendexAcl::allows($this->modx, $this->permission, array('edit_document'));
+    }
 
 
     /**

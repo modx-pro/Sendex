@@ -112,8 +112,8 @@ class NewsletterGetListQueryTest extends TestCase
             dirname(__DIR__, 2) . '/core/components/sendex/processors/mgr/newsletter/getlist.class.php'
         );
 
-        $this->assertStringContainsString("hasPermission('view_sendex')", $source);
-        $this->assertStringContainsString("hasPermission('view_document')", $source);
+        $this->assertStringContainsString('sxSendexAcl::allows', $source);
+        $this->assertStringContainsString("array('view_sendex', 'view_document')", $source);
     }
 
     /**

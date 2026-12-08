@@ -32,7 +32,7 @@ class ResolveMenuTest extends TestCase
 
         $this->assertSame('index', $menu->get('action'));
         $this->assertSame('sendex', $menu->get('namespace'));
-        $this->assertSame('view_document', $menu->get('permissions'));
+        $this->assertSame('sendex_view', $menu->get('permissions'));
         $this->assertSame('tools', $menu->get('parent'));
         $this->assertSame(5, $menu->get('menuindex'));
         $this->assertSame('custom menu', $menu->get('description'));
@@ -71,7 +71,7 @@ class ResolveMenuTest extends TestCase
         $this->assertSame(1, $legacyAction->get('haslayout'));
         $this->assertSame('sendex:default', $legacyAction->get('lang_topics'));
         $this->assertSame(42, $menu->get('action'));
-        $this->assertSame('view_document', $menu->get('permissions'));
+        $this->assertSame('sendex_view', $menu->get('permissions'));
         $this->assertSame('components', $menu->get('parent'));
         $this->assertSame(3, $menu->get('menuindex'));
         $this->assertCount(1, $modx->actions);
@@ -89,14 +89,14 @@ class ResolveMenuTest extends TestCase
         $this->assertSame('sendex', $menu->get('text'));
         $this->assertSame('index', $menu->get('action'));
         $this->assertSame('sendex', $menu->get('namespace'));
-        $this->assertSame('view_document', $menu->get('permissions'));
+        $this->assertSame('sendex_view', $menu->get('permissions'));
         $this->assertSame('components', $menu->get('parent'));
 
         $this->assertTrue($this->runResolver($modx));
         $this->assertCount(1, $modx->menus);
         $this->assertSame($menu, $modx->menus[0]);
         $this->assertSame('index', $menu->get('action'));
-        $this->assertSame('view_document', $menu->get('permissions'));
+        $this->assertSame('sendex_view', $menu->get('permissions'));
     }
 
     public function testModx2CreatesMenuAndActionWhenMissing()
@@ -113,7 +113,7 @@ class ResolveMenuTest extends TestCase
         $this->assertSame('sendex', $action->get('namespace'));
         $this->assertSame('index', $action->get('controller'));
         $this->assertSame((int) $action->get('id'), (int) $menu->get('action'));
-        $this->assertSame('view_document', $menu->get('permissions'));
+        $this->assertSame('sendex_view', $menu->get('permissions'));
     }
 
     public function testUninstallLeavesTheMenuUntouched()

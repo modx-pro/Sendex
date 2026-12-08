@@ -66,6 +66,9 @@ class FakeModX extends modX
         'view_document' => true,
     );
 
+    /** @var array<string,object> Installed access permissions, name => record */
+    public $accessPermissions = array();
+
     /** @var array<int,array{0:mixed,1:string}> */
     public $logs = array();
 
@@ -250,6 +253,12 @@ class FakeModX extends modX
         if ($class === 'modSystemSetting') {
             $key = is_array($criteria) && isset($criteria['key']) ? (string) $criteria['key'] : '';
             return $key !== '' && isset($this->systemSettings[$key]) ? $this->systemSettings[$key] : null;
+        }
+        if ($class === 'modAccessPermission' || $class === 'MODX\\Revolution\\modAccessPermission') {
+            $name = is_array($criteria) && isset($criteria['name']) ? (string) $criteria['name'] : '';
+            return $name !== '' && isset($this->accessPermissions[$name])
+                ? $this->accessPermissions[$name]
+                : null;
         }
         if ($class === 'modUserProfile') {
             if (is_array($criteria) && isset($criteria['email'])) {

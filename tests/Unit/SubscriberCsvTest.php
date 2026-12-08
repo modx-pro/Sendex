@@ -63,7 +63,7 @@ class SubscriberCsvTest extends TestCase
             . '/core/components/sendex/processors/mgr/newsletter/subscriber/export.class.php';
         $source = file_get_contents($processorFile);
         $this->assertNotFalse($source);
-        $this->assertStringContainsString("permission = 'edit_document'", $source);
+        $this->assertStringContainsString("permission = 'sendex_export'", $source);
         $this->assertStringNotContainsString('subscribers.csv', $source);
         $this->assertStringNotContainsString('assets_url', $source);
         $this->assertStringNotContainsString('fopen(', $source);

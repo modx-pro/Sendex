@@ -320,7 +320,7 @@ $menu = it_one(
     array('sendex')
 );
 if (it_check($menu !== null, 'sendex manager menu is installed')) {
-    it_equals('view_document', (string) $menu['permissions'], 'sendex menu permission');
+    it_equals('sendex_view', (string) $menu['permissions'], 'sendex menu permission');
     if ($modxMajor >= 3) {
         it_equals('index', (string) $menu['action'], 'sendex menu action (MODX 3)');
         it_equals('sendex', (string) $menu['namespace'], 'sendex menu namespace (MODX 3)');
@@ -333,6 +333,53 @@ if (it_check($menu !== null, 'sendex manager menu is installed')) {
             it_equals('sendex', (string) $menuAction['namespace'], 'sendex action namespace (MODX 2)');
             it_equals('index', (string) $menuAction['controller'], 'sendex action controller (MODX 2)');
         }
+    }
+}
+
+/* ------------------------------------------------------------------ access policy */
+
+$accessClass = function ($legacy) use ($modxMajor) {
+    return $modxMajor >= 3 ? 'MODX\\Revolution\\' . $legacy : $legacy;
+};
+$sendexPermissions = array('sendex_view', 'sendex_manage', 'sendex_send', 'sendex_export');
+
+$policyTemplateId = (int) it_scalar(
+    'SELECT id FROM ' . it_core_table($accessClass('modAccessPolicyTemplate')) . ' WHERE name = ?',
+    array('SendexPolicyTemplate')
+);
+if (it_check($policyTemplateId > 0, 'Sendex access policy template is installed')) {
+    foreach ($sendexPermissions as $permission) {
+        it_check(
+            (int) it_scalar(
+                'SELECT COUNT(*) FROM ' . it_core_table($accessClass('modAccessPermission'))
+                . ' WHERE template = ? AND name = ?',
+                array($policyTemplateId, $permission)
+            ) > 0,
+            'Sendex permission ' . $permission . ' is installed'
+        );
+    }
+}
+
+$sendexPolicy = it_one(
+    'SELECT template FROM ' . it_core_table($accessClass('modAccessPolicy')) . ' WHERE name = ?',
+    array('SendexPolicy')
+);
+if (it_check($sendexPolicy !== null, 'Sendex access policy is installed')) {
+    it_equals($policyTemplateId, (int) $sendexPolicy['template'], 'Sendex policy uses the Sendex template');
+}
+
+$administratorPolicy = it_one(
+    'SELECT data FROM ' . it_core_table($accessClass('modAccessPolicy')) . ' WHERE name = ?',
+    array('Administrator')
+);
+if (it_check($administratorPolicy !== null, 'Administrator access policy exists')) {
+    $administratorData = json_decode((string) $administratorPolicy['data'], true);
+    $administratorData = is_array($administratorData) ? $administratorData : array();
+    foreach ($sendexPermissions as $permission) {
+        it_check(
+            !empty($administratorData[$permission]),
+            'Administrator policy has ' . $permission
+        );
     }
 }
 

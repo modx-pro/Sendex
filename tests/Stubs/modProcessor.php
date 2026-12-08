@@ -33,6 +33,16 @@ class modProcessor
     }
 
     /**
+     * @param string $key
+     * @param mixed $value
+     * @return void
+     */
+    public function setProperty($key, $value)
+    {
+        $this->properties[$key] = $value;
+    }
+
+    /**
      * @param string $field
      * @param string $message
      */

@@ -11,6 +11,7 @@ class sxQueueSendAllProcessor extends sxSendexProcessor
 {
     public $objectType = 'sxQueue';
     public $classKey = 'sxQueue';
+    public $permission = 'sendex_send';
 
 
     /** {inheritDoc} */

@@ -5,6 +5,7 @@
  */
 
 require_once dirname(__DIR__) . '/likequery.class.php';
+require_once dirname(__DIR__, 3) . '/model/sendex/sxsendexacl.class.php';
 
 class sxQueueGetListProcessor extends modObjectGetListProcessor
 {
@@ -12,17 +13,18 @@ class sxQueueGetListProcessor extends modObjectGetListProcessor
     public $classKey = 'sxQueue';
     public $defaultSortField = 'id';
     public $defaultSortDirection = 'DESC';
-    public $permission = 'view_document';
+    public $permission = 'sendex_view';
 
     /**
-     * Match mgr controller ACL: Sendex menu may grant view_sendex without view_document.
-     *
      * @return bool
      */
     public function checkPermissions()
     {
-        return $this->modx->hasPermission('view_sendex')
-            || $this->modx->hasPermission('view_document');
+        return sxSendexAcl::allows(
+            $this->modx,
+            $this->permission,
+            array('view_sendex', 'view_document')
+        );
     }
 
 
