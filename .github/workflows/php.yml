@@ -85,8 +85,13 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
-      - name: PHPCS
+      - name: PHPCS (PHP 7.4 floor)
         run: composer phpcs
+
+      # Warnings stay enabled here: -n in the main ruleset hides PHPCompatibility
+      # deprecations for the PHP 8.x ceiling.
+      - name: PHPCompatibility (PHP 8.0-8.5 ceiling)
+        run: composer phpcs:php8
 
   phpstan:
     name: PHPStan

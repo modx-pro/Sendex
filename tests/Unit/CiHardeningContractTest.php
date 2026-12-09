@@ -40,12 +40,33 @@ class CiHardeningContractTest extends TestCase
         }
     }
 
-    public function testPhpcsRunsPhpCompatibilityForTheSupportedFloor()
+    public function testPhpcsChecksThePhp74FloorAndThePhp8Ceiling()
     {
-        $ruleset = $this->read('phpcs.xml');
+        $floor = $this->read('phpcs.xml');
+        $ceiling = $this->read('phpcs-php8.xml');
 
-        $this->assertStringContainsString('PHPCompatibility', $ruleset);
-        $this->assertStringContainsString('name="testVersion" value="7.4-"', $ruleset);
+        $this->assertStringContainsString('PHPCompatibility', $floor);
+        $this->assertStringContainsString('name="testVersion" value="7.4"', $floor);
+
+        $this->assertStringContainsString('PHPCompatibility', $ceiling);
+        $this->assertStringContainsString('name="testVersion" value="8.0-8.5"', $ceiling);
+
+        $workflow = $this->read('.github/workflows/php.yml');
+        $this->assertStringContainsString('run: composer phpcs', $workflow);
+        $this->assertStringContainsString('run: composer phpcs:php8', $workflow);
+    }
+
+    public function testPhpCompatibilityDependencyHasPhp8Data()
+    {
+        $json = json_decode($this->read('composer.json'), true);
+
+        $this->assertIsArray($json);
+        $this->assertMatchesRegularExpression(
+            '/^10\./',
+            $json['require-dev']['phpcompatibility/php-compatibility'],
+            'PHPCompatibility 9.x data stops at PHP 7.4 (#250)'
+        );
+        $this->assertArrayHasKey('phpcs:php8', $json['scripts']);
     }
 
     public function testCoverageIncludesModelAndProcessors()

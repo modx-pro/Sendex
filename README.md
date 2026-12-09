@@ -225,7 +225,7 @@ composer test
 composer test:coverage   # needs phpdbg
 ```
 
-Unit tests use lightweight MODX/xPDO stubs (no MODX install). Coverage includes subscription/confirm flows, queue lifecycle events, queue claim, group subscribe, ACL contracts, frontend snippet contracts, and mail header sanitization. CI runs `php -l` and PHPUnit on PHP 7.4–8.5; PHPCS + PHPCompatibility, PHPStan and the Clover coverage upload run on PHP 8.2, and ESLint runs on Node 20.
+Unit tests use lightweight MODX/xPDO stubs (no MODX install). Coverage includes subscription/confirm flows, queue lifecycle events, queue claim, group subscribe, ACL contracts, frontend snippet contracts, and mail header sanitization. CI runs `php -l` and PHPUnit on PHP 7.4–8.5; PHPCS + PHPCompatibility, PHPStan and the Clover coverage upload run on PHP 8.2, and ESLint runs on Node 20. PHPCS runs twice: `phpcs.xml` guards the PHP 7.4 floor and `phpcs-php8.xml` guards the PHP 8.0–8.5 ceiling with warnings enabled.
 
 Real integration scenarios run in a dedicated CI job on MODX 2.8.8 (PHP 8.1) and MODX 3.2.4 (PHP 8.2): build the transport, install and reinstall it, upgrade 1.1.3 / 2.0.2 fixtures, call every manager connector action, and deliver the queue through `cron/send.php` with SMTP interception and a Sendex deprecation/error log gate. Use `MODX_VERSION=2.8.8 .github/scripts/integration.sh` locally with a disposable MySQL and a downloaded MODX zip.
 
