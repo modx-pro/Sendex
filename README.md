@@ -99,7 +99,7 @@ The package installs `SendexPolicyTemplate` with four dedicated permissions and 
 | `sendex_send` | Send newsletters and queued email |
 | `sendex_export` | Export subscriber data |
 
-Assign the policy to a user group in the manager ACL, or create your own policy from the template. On upgrade the resolver maps existing manager policies onto the new permissions: `sendex_view` from `view_document` or `view_sendex`; `sendex_manage` from `edit_document`, `new_document` or `edit_sendex`; `sendex_send` from `edit_document` or `send_sendex`; `sendex_export` from `edit_document` (Administrator always gets all four). Existing managers are therefore not locked out, but review the result afterwards, because groups that could send before keep `sendex_send`. Until the policy permissions are installed, processors fall back to `view_document` for reads and `edit_document` for writes, sending and export.
+Assign the policy to a user group in the manager ACL, or create your own policy from the template. On install and upgrade the resolver maps existing manager policies onto the new permissions: `sendex_view` from `view_document` or `view_sendex`; `sendex_manage` from `edit_document`, `new_document` or `edit_sendex`; `sendex_send` from `edit_document` or `send_sendex`; `sendex_export` from `edit_document` (Administrator always gets all four). Existing managers are therefore not locked out, but review the result afterwards, because groups that could send before keep `sendex_send`. Upgrades never overwrite manager changes to the Sendex policy itself. Until the user's policy carries a Sendex permission, processors fall back to `view_document` for reads and `edit_document` for writes, sending and export.
 
 ## Front-end
 

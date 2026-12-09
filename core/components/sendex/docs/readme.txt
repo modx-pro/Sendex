@@ -85,13 +85,15 @@ Manager permissions:
 Sendex installs SendexPolicyTemplate with sendex_view, sendex_manage,
 sendex_send and sendex_export, plus a SendexPolicy. Assign the policy to a
 user group in the manager ACL, or create your own policy from the template.
-Upgrades map the old permissions onto the new ones:
+Install and upgrades map the old permissions onto the new ones:
   view_document/view_sendex        -> sendex_view
   edit_document/new_document/edit_sendex -> sendex_manage
   edit_document/send_sendex        -> sendex_send
   edit_document                    -> sendex_export
 Administrator gets all four, so nobody is locked out; review the result
 afterwards, because groups that could send before keep sendex_send.
+Upgrades never overwrite manager changes to the Sendex policy. The legacy
+fallback stays active while the user's own policy has no Sendex permission.
 
 Uninstall keeps the sendex_* tables and the {table_prefix}sendex_migrations
 table. To start clean, drop both (or truncate the migrations table): dropping

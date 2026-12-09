@@ -58,16 +58,41 @@ class SendexProcessorAclTest extends TestCase
         $this->assertTrue($result['success']);
     }
 
-    public function testLegacyPermissionIsIgnoredAfterTheAclIsInstalled()
+    public function testLegacyPermissionIsIgnoredWhenTheUserPolicyHasASendexPermission()
     {
+        $this->modx->permissions['sendex_manage'] = false;
+        $this->modx->permissions['sendex_view'] = true;
+        $this->modx->permissions['edit_document'] = true;
+        $processor = new TestSendexIdsProcessor($this->modx, array('ids' => '1'));
+        $result = $processor->process();
+
+        $this->assertFalse($result['success']);
+        $this->assertSame('access_denied', $result['message']);
+    }
+
+    public function testLegacyPermissionWorksWhenTheInstalledAclDoesNotApplyToTheUser()
+    {
+        // The permission row exists globally, but this user's policy has no
+        // Sendex permission, so the fallback must stay active (#244).
         $this->modx->permissions['sendex_manage'] = false;
         $this->modx->permissions['edit_document'] = true;
         $this->modx->accessPermissions['sendex_manage'] = new stdClass();
         $processor = new TestSendexIdsProcessor($this->modx, array('ids' => '1'));
         $result = $processor->process();
 
-        $this->assertFalse($result['success']);
-        $this->assertSame('access_denied', $result['message']);
+        $this->assertTrue($result['success']);
+    }
+
+    public function testIsInstalledChecksTheUserPolicyNotTheGlobalPermissionRow()
+    {
+        require_once dirname(__DIR__, 2)
+            . '/core/components/sendex/model/sendex/sxsendexacl.class.php';
+
+        $this->modx->accessPermissions['sendex_manage'] = new stdClass();
+        $this->assertFalse(sxSendexAcl::isInstalled($this->modx));
+
+        $this->modx->permissions['sendex_view'] = true;
+        $this->assertTrue(sxSendexAcl::isInstalled($this->modx));
     }
 
     public function testMgrProcessorsExtendSendexProcessor()
@@ -269,7 +294,7 @@ class SendexProcessorAclTest extends TestCase
     {
         $source = file_get_contents(dirname(__DIR__, 2) . '/_build/build.config.php');
 
-        $this->assertStringContainsString("define('BUILD_POLICY_UPDATE', true);", $source);
+        $this->assertStringContainsString("define('BUILD_POLICY_UPDATE', false);", $source);
         $this->assertStringContainsString("define('BUILD_POLICY_TEMPLATE_UPDATE', true);", $source);
         $this->assertStringContainsString("define('BUILD_PERMISSION_UPDATE', true);", $source);
         $this->assertStringContainsString("'policy',", $source);
@@ -288,9 +313,10 @@ class SendexProcessorAclTest extends TestCase
         $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 10));
         $this->assertSame(10, $processor->getData()['limit']);
 
-        // Once the ACL is installed, edit_document no longer unlocks export.
+        // Once the user's policy carries a Sendex permission, edit_document no
+        // longer unlocks export.
         $this->modx->permissions['edit_document'] = true;
-        $this->modx->accessPermissions['sendex_manage'] = new stdClass();
+        $this->modx->permissions['sendex_manage'] = true;
         $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 0));
         $this->assertSame(20, $processor->getData()['limit']);
 

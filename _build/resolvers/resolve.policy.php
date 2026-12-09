@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Install the Sendex access policy and keep existing managers working (#170).
+ * Install the Sendex access policy and keep existing managers working (#170, #244, #251).
  *
- * On install only the Administrator policy is granted the new permissions. On
- * upgrade every policy attached to manager (mgr) context access is inspected:
+ * On install and upgrade every policy attached to manager (mgr) context access
+ * is inspected:
  *
  *  - view_document / view_sendex       -> sendex_view
  *  - edit_document / new_document /
@@ -15,6 +15,10 @@
  * Existing capability is preserved (a content editor who could send before the
  * upgrade still can), while the new permissions can now be revoked
  * independently. Administrator always gets all four.
+ *
+ * The SendexPolicy is only created here when missing. Its data is never
+ * rewritten on upgrade: manager changes such as a revoked sendex_send or
+ * sendex_export must survive (#251). The policy template link is still repaired.
  */
 
 /** @var xPDOTransport $object */
@@ -199,20 +203,11 @@ if ($templateId > 0) {
             $success = false;
         }
     } else {
-        $changed = false;
+        // Never merge default permissions into an existing policy: that would
+        // silently re-grant what a manager revoked (#251). Only repair the
+        // template link, which the transport used to reset on every upgrade.
         if ((int) $policy->get('template') !== $templateId) {
             $policy->set('template', $templateId);
-            $changed = true;
-        }
-        $data = $decodeData($policy->get('data'));
-        foreach ($permissionNames as $permissionName) {
-            if (!array_key_exists($permissionName, $data)) {
-                $data[$permissionName] = true;
-                $changed = true;
-            }
-        }
-        if ($changed) {
-            $policy->set('data', $data);
             if (!$policy->save()) {
                 $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] Could not update the Sendex access policy.');
                 $success = false;
@@ -257,12 +252,10 @@ foreach ($policyIds as $policyId) {
     $data = $decodeData($targetPolicy->get('data'));
     $isAdministrator = $targetPolicy->get('name') === 'Administrator';
 
-    // A fresh install must not inherit Sendex access from unrelated default
-    // groups; only existing installations keep their previous capabilities.
-    if ($packageAction === xPDOTransport::ACTION_INSTALL && !$isAdministrator) {
-        continue;
-    }
-
+    // Install behaves like upgrade here: a manager who could open the Sendex
+    // manager through edit_document/view_document before the package was
+    // installed keeps that capability. Otherwise the new sendex_view menu
+    // permission would hide Sendex from every group except Administrator (#244).
     $canView = $isAdministrator
         || !empty($data['view_document'])
         || !empty($data['view_sendex']);
