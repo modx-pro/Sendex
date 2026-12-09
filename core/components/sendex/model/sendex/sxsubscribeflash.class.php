@@ -1,12 +1,15 @@
 <?php
 
+require_once dirname(__FILE__) . '/sxsubscriberegistry.class.php';
+
 /**
  * Signed PRG flash for the frontend snippet (#183).
  *
  * The flash travels in the URL as an opaque HMAC-signed token: a message
  * supplied only via ?sx_message=... is ignored, and every token is bound to
  * the newsletter id and widget key of the snippet instance that handled the
- * request. No PHP session is needed (anonymous_sessions=0).
+ * request. No PHP session is needed (anonymous_sessions=0): the one-time
+ * nonce is kept in the MODX registry and consumed on restore (#239).
  */
 class sxSubscribeFlash
 {
@@ -30,10 +33,12 @@ class sxSubscribeFlash
             $message = substr($message, 0, self::MAX_MESSAGE_LENGTH);
         }
 
+        $nonce = self::nonce();
         $data = array(
             'newsletter_id' => (int) $newsletterId,
             'widget_key'    => (string) $widgetKey,
             'issued_at'     => $now === null ? time() : (int) $now,
+            'nonce'         => $nonce,
             'message'       => $message,
             'class'         => isset($payload['class']) ? (string) $payload['class'] : '',
             'error'         => empty($payload['error']) ? 0 : 1,
@@ -50,6 +55,11 @@ class sxSubscribeFlash
         $encoded = self::base64UrlEncode($json);
         $signature = self::sign($encoded, $modx);
         if ($encoded === '' || $signature === '') {
+            return '';
+        }
+
+        // Without the server-side record the token could never be restored.
+        if (!sxSubscribeRegistry::storeFlash($modx, $nonce, self::TTL)) {
             return '';
         }
 
@@ -79,6 +89,11 @@ class sxSubscribeFlash
             $data['newsletter_id'] !== (int) $newsletterId
             || $data['widget_key'] !== (string) $widgetKey
         ) {
+            return null;
+        }
+
+        // One-time: a replayed URL finds no nonce any more (#239).
+        if (sxSubscribeRegistry::consumeFlash($modx, $data['nonce']) === null) {
             return null;
         }
 
@@ -144,6 +159,7 @@ class sxSubscribeFlash
             'newsletter_id',
             'widget_key',
             'issued_at',
+            'nonce',
             'message',
             'class',
             'error',
@@ -161,6 +177,8 @@ class sxSubscribeFlash
             && is_string($data['widget_key'])
             && is_int($data['issued_at'])
             && $data['issued_at'] > 0
+            && is_string($data['nonce'])
+            && preg_match('/^[a-f0-9]{32}$/', $data['nonce']) === 1
             && is_string($data['message'])
             && is_string($data['class'])
             && self::isFlag($data['error'])
@@ -218,6 +236,14 @@ class sxSubscribeFlash
         }
 
         return trim((string) $modx->getOption('site_id', null, ''));
+    }
+
+    /**
+     * @return string 32 hex chars
+     */
+    private static function nonce()
+    {
+        return bin2hex(random_bytes(16));
     }
 
     /**

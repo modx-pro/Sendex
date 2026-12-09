@@ -55,6 +55,13 @@ class SubscribeRegistryTest extends TestCase
         $this->assertArrayHasKey('_expires', $entry);
     }
 
+    public function testFlashNonceIsSingleUse(): void
+    {
+        $this->assertTrue(sxSubscribeRegistry::storeFlash($this->modx, 'nonce1', 60));
+        $this->assertNotNull(sxSubscribeRegistry::consumeFlash($this->modx, 'nonce1'));
+        $this->assertNull(sxSubscribeRegistry::consumeFlash($this->modx, 'nonce1'));
+    }
+
     public function testConfirmRateLimitTouchAndCheck(): void
     {
         $this->assertFalse(sxSubscribeRegistry::isConfirmRateLimited($this->modx, 'a@example.com', 60));

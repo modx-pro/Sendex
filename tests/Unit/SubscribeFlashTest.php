@@ -186,13 +186,15 @@ class SubscribeFlashTest extends TestCase
     public function testExpiredAndFutureTokensAreRejected()
     {
         $issuedAt = 1000000;
-        $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant', $issuedAt);
-        $request = array('sx_flash' => $token);
+        // Each token is single-use, so every case gets a fresh one.
+        $token = function () use ($issuedAt) {
+            return sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant', $issuedAt);
+        };
 
         $this->assertNotNull(
             sxSubscribeFlash::restore(
                 $this->modx,
-                $request,
+                array('sx_flash' => $token()),
                 5,
                 'instant',
                 $issuedAt + sxSubscribeFlash::TTL
@@ -201,17 +203,42 @@ class SubscribeFlashTest extends TestCase
         $this->assertNull(
             sxSubscribeFlash::restore(
                 $this->modx,
-                $request,
+                array('sx_flash' => $token()),
                 5,
                 'instant',
                 $issuedAt + sxSubscribeFlash::TTL + 1
             )
         );
         $this->assertNotNull(
-            sxSubscribeFlash::restore($this->modx, $request, 5, 'instant', $issuedAt - 60)
+            sxSubscribeFlash::restore($this->modx, array('sx_flash' => $token()), 5, 'instant', $issuedAt - 60)
         );
         $this->assertNull(
-            sxSubscribeFlash::restore($this->modx, $request, 5, 'instant', $issuedAt - 61)
+            sxSubscribeFlash::restore($this->modx, array('sx_flash' => $token()), 5, 'instant', $issuedAt - 61)
+        );
+    }
+
+    public function testFlashTokenIsSingleUse()
+    {
+        $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant');
+        $request = array('sx_flash' => $token);
+
+        $this->assertNotNull(sxSubscribeFlash::restore($this->modx, $request, 5, 'instant'));
+        $this->assertNull(
+            sxSubscribeFlash::restore($this->modx, $request, 5, 'instant'),
+            'A replayed flash URL must not show the message again'
+        );
+    }
+
+    public function testFlashWithoutServerSideNonceIsRejected()
+    {
+        $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant');
+        $data = $this->tokenPayload($token);
+
+        // Simulate a token whose registry entry expired or was already consumed.
+        sxSubscribeRegistry::consumeFlash($this->modx, $data['nonce']);
+
+        $this->assertNull(
+            sxSubscribeFlash::restore($this->modx, array('sx_flash' => $token), 5, 'instant')
         );
     }
 

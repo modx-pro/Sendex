@@ -8,6 +8,7 @@ require_once dirname(__FILE__) . '/sxsubscribermatch.class.php';
 class sxSubscribeRegistry
 {
     const PATH_PREFIX = '/sendex/subscribe/';
+    const FLASH_PREFIX = '/sendex/flash/';
     const DEFAULT_TTL = 1800;
     const EXPIRES_KEY = '_expires';
     const RATE_LIMIT_PREFIX = 'rate:';
@@ -20,6 +21,54 @@ class sxSubscribeRegistry
      * @return bool
      */
     public static function store($xpdo, $hash, array $entry, $ttl = self::DEFAULT_TTL)
+    {
+        return self::storeAt($xpdo, self::PATH_PREFIX, $hash, $entry, $ttl);
+    }
+
+    /**
+     * @param object $xpdo
+     * @param string $hash
+     * @return array|null
+     */
+    public static function consume($xpdo, $hash)
+    {
+        return self::consumeAt($xpdo, self::PATH_PREFIX, $hash);
+    }
+
+    /**
+     * Remember a one-time PRG flash nonce (#239).
+     *
+     * @param object $xpdo
+     * @param string $nonce
+     * @param int $ttl
+     * @return bool
+     */
+    public static function storeFlash($xpdo, $nonce, $ttl)
+    {
+        return self::storeAt($xpdo, self::FLASH_PREFIX, $nonce, array('type' => 'flash'), $ttl);
+    }
+
+    /**
+     * Consume a flash nonce; the second call with the same nonce returns null (#239).
+     *
+     * @param object $xpdo
+     * @param string $nonce
+     * @return array|null
+     */
+    public static function consumeFlash($xpdo, $nonce)
+    {
+        return self::consumeAt($xpdo, self::FLASH_PREFIX, $nonce);
+    }
+
+    /**
+     * @param object $xpdo
+     * @param string $path
+     * @param string $hash
+     * @param array $entry
+     * @param int $ttl
+     * @return bool
+     */
+    private static function storeAt($xpdo, $path, $hash, array $entry, $ttl)
     {
         $instance = self::register($xpdo);
         if (!$instance) {
@@ -34,9 +83,9 @@ class sxSubscribeRegistry
         $entry[self::EXPIRES_KEY] = time() + $ttl;
 
         $instance->connect();
-        $instance->subscribe(self::PATH_PREFIX);
+        $instance->subscribe($path);
         $instance->send(
-            self::PATH_PREFIX,
+            $path,
             array(
                 $hash => $entry,
             ),
@@ -48,10 +97,11 @@ class sxSubscribeRegistry
 
     /**
      * @param object $xpdo
+     * @param string $path
      * @param string $hash
      * @return array|null
      */
-    public static function consume($xpdo, $hash)
+    private static function consumeAt($xpdo, $path, $hash)
     {
         $instance = self::register($xpdo);
         if (!$instance) {
@@ -59,7 +109,7 @@ class sxSubscribeRegistry
         }
 
         $instance->connect();
-        $instance->subscribe(self::PATH_PREFIX . $hash);
+        $instance->subscribe($path . $hash);
 
         $messages = $instance->read(array('poll_limit' => 1));
         if (empty($messages[0])) {
