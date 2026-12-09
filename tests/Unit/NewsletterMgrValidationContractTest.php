@@ -70,6 +70,27 @@ class NewsletterMgrValidationContractTest extends TestCase
         );
     }
 
+    public function testSaveRebaselinesFormSoSendIsNotBlocked()
+    {
+        $source = $this->gridSource();
+
+        // The update window's save success listener must re-baseline the form (#253).
+        $this->assertMatchesRegularExpression(
+            '/success:\s*\{fn:function\(\)\s*\{\s*'
+            . 'this\.windows\.updateNewsletter\.syncOriginalValues\(\);\s*'
+            . 'this\.refresh\(\);/',
+            $source
+        );
+        // Re-baseline uses trackResetOnLoad so isDirty() turns false after save.
+        $this->assertMatchesRegularExpression(
+            '/syncOriginalValues:\s*function\s*\(\)\s*\{\s*'
+            . 'var form = this\.fp\.getForm\(\);\s*'
+            . 'form\.trackResetOnLoad = true;\s*'
+            . 'form\.setValues\(form\.getValues\(\)\);/',
+            $source
+        );
+    }
+
     public function testImageRendererKeepsAbsoluteUrlsAndUsesBaseUrlForRelativeOnes()
     {
         $source = $this->gridSource();
