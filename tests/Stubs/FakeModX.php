@@ -62,6 +62,9 @@ class FakeModX extends modX
     /** @var array<string,int> */
     public $getCollectionCalls = array();
 
+    /** @var int */
+    public $getCountCalls = 0;
+
     /** @var array<string,bool> */
     public $permissions = array(
         'edit_document' => true,
@@ -604,16 +607,16 @@ class FakeModX extends modX
     private function queueIsClaimAvailable($queue)
     {
         $claimedAt = $queue->get('claimed_at');
-        if ($claimedAt === null || $claimedAt === '') {
-            return true;
-        }
-
         $expiresAt = $queue->get('expires_at');
-        if ($expiresAt === null || $expiresAt === '') {
-            return false;
+        $hasExpiry = $expiresAt !== null && $expiresAt !== '';
+        $isExpired = $hasExpiry && strtotime((string) $expiresAt) < time();
+
+        if ($claimedAt === null || $claimedAt === '') {
+            // Unclaimed rows in backoff (#254) are not available until expires_at passes.
+            return !$hasExpiry || $isExpired;
         }
 
-        return strtotime((string) $expiresAt) < time();
+        return $hasExpiry && $isExpired;
     }
 
     /**
@@ -676,6 +679,7 @@ class FakeModX extends modX
      */
     public function getCount($class, $criteria = array())
     {
+        $this->getCountCalls++;
         if ($class === 'sxQueue') {
             $where = $criteria instanceof FakeQuery ? $criteria->where : (array) $criteria;
             $count = 0;

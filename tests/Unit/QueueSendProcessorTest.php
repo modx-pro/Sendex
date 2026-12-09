@@ -88,7 +88,8 @@ class QueueSendProcessorTest extends TestCase
 
         $this->assertTrue($response['success']);
         $this->assertSame(1, $response['object']['sent']);
-        $this->assertSame(2, $response['object']['remaining']);
+        // remaining is a boolean "more work" flag since #249 (limit+1 probe, no COUNT).
+        $this->assertSame(1, $response['object']['remaining']);
     }
 
     public function testProcessorsDelegateToQueueSender()

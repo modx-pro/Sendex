@@ -40,6 +40,29 @@ class QueueClaimTest extends TestCase
         $this->assertNotEmpty($this->modx->queues[0]->get('expires_at'));
     }
 
+    public function testTryClaimSkipsRowWaitingForBackoff()
+    {
+        $queue = $this->queue(7, 'backoff@example.com');
+        $queue->set('claimed_at', null);
+        $queue->set('expires_at', date('Y-m-d H:i:s', time() + 600));
+        $this->modx->queues[] = $queue;
+
+        $this->assertFalse(sxQueueClaim::tryClaim($this->modx, 7));
+        $this->assertSame(0, (int) $this->modx->queues[0]->get('attempts'));
+        $this->assertNull($this->modx->queues[0]->get('claimed_at'));
+    }
+
+    public function testTryClaimReclaimsExpiredBackoffRow()
+    {
+        $queue = $this->queue(17, 'backoff-elapsed@example.com');
+        $queue->set('claimed_at', null);
+        $queue->set('expires_at', date('Y-m-d H:i:s', time() - 60));
+        $this->modx->queues[] = $queue;
+
+        $this->assertTrue(sxQueueClaim::tryClaim($this->modx, 17));
+        $this->assertSame(1, (int) $this->modx->queues[0]->get('attempts'));
+    }
+
     public function testTryClaimUsesAtomicDeleteWithoutPreloadingRow()
     {
         $this->modx->queues[] = $this->queue(8, 'atomic@example.com');
