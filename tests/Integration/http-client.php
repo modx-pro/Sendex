@@ -112,12 +112,10 @@ class ItHttpClient
         $body = curl_exec($handle);
         if ($body === false) {
             $error = curl_error($handle);
-            curl_close($handle);
             it_abort('HTTP request to ' . $path . ' failed: ' . $error);
         }
 
         $this->status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
-        curl_close($handle);
         $this->body = (string) $body;
 
         return $this;

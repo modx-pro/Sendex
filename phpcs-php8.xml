@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<ruleset name="Sendex PHP 8 compatibility">
+    <description>PHPCompatibility ceiling check for PHP 8.0-8.5 with warnings enabled (#250).</description>
+
+    <file>.</file>
+    <exclude-pattern>*/fonts/*</exclude-pattern>
+    <exclude-pattern>*/node_modules/*</exclude-pattern>
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="p"/>
+
+    <!-- PHPCompatibility lives in vendor/ and is not auto-discovered by PHPCS. -->
+    <config name="installed_paths" value="vendor/phpcompatibility/php-compatibility"/>
+    <!-- Ceiling: package code must run on PHP 8.0-8.5; the 7.4 floor is checked by phpcs.xml.
+         Only PHPCompatibility runs here, so its deprecation warnings (hidden by -n in the
+         main ruleset) stay readable instead of mixing with PSR-12 style warnings. -->
+    <config name="testVersion" value="8.0-8.5"/>
+    <rule ref="PHPCompatibility"/>
+</ruleset>

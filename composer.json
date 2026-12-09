@@ -7,7 +7,7 @@
         "php": ">=7.4 <8.6"
     },
     "require-dev": {
-        "phpcompatibility/php-compatibility": "^9.3",
+        "phpcompatibility/php-compatibility": "10.0.0-alpha2",
         "phpstan/phpstan": "^2.1",
         "phpunit/php-code-coverage": "^9.2",
         "phpunit/phpunit": "^9.6.22",
@@ -25,9 +25,13 @@
     "scripts": {
         "test": "phpunit",
         "test:coverage": "phpdbg -qrr vendor/bin/phpunit --coverage-text",
-        "phpcs": "phpcs --standard=phpcs.xml -n"
+        "phpcs": "phpcs --standard=phpcs.xml -n",
+        "phpcs:php8": "phpcs --standard=phpcs-php8.xml"
     },
     "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": false
+        },
         "sort-packages": true
     },
     "repositories": [

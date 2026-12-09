@@ -13,8 +13,8 @@
 
     <!-- PHPCompatibility lives in vendor/ and is not auto-discovered by PHPCS. -->
     <config name="installed_paths" value="vendor/phpcompatibility/php-compatibility"/>
-    <!-- Package code must stay 7.4-compatible while newer PHP versions are added to CI. -->
-    <config name="testVersion" value="7.4-"/>
+    <!-- Floor: package code must stay 7.4-compatible. The 8.x ceiling is checked by phpcs-php8.xml. -->
+    <config name="testVersion" value="7.4"/>
     <rule ref="PHPCompatibility"/>
 
     <rule ref="PSR12">
