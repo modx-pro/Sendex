@@ -16,6 +16,48 @@ class CiHardeningContractTest extends TestCase
         return (string) file_get_contents(dirname(__DIR__, 2) . '/' . $path);
     }
 
+    /**
+     * Named steps of a GitHub Actions workflow, in file order.
+     *
+     * @param string $workflow
+     * @return array<int, array{name: string, body: string}>
+     */
+    private function namedSteps($workflow)
+    {
+        preg_match_all(
+            '/^ {6}- name: (?P<name>.+)\n(?P<body>(?:(?!^ {6}- name: ).*\n?)*)/m',
+            $workflow,
+            $matches,
+            PREG_SET_ORDER
+        );
+
+        $steps = array();
+        foreach ($matches as $match) {
+            $steps[] = array('name' => trim($match['name']), 'body' => $match['body']);
+        }
+
+        return $steps;
+    }
+
+    /**
+     * @param array<int, array{name: string, body: string}> $steps
+     * @param string $name
+     * @return int
+     */
+    private function singleStepIndex(array $steps, $name)
+    {
+        $indexes = array();
+        foreach ($steps as $index => $step) {
+            if ($step['name'] === $name) {
+                $indexes[] = $index;
+            }
+        }
+
+        $this->assertCount(1, $indexes, 'expected exactly one "' . $name . '" step');
+
+        return (int) reset($indexes);
+    }
+
     public function testPhpMatrixRunsSyntaxChecksOn74Through85()
     {
         $workflow = $this->read('.github/workflows/php.yml');
@@ -99,15 +141,23 @@ class CiHardeningContractTest extends TestCase
 
     public function testReleaseWorkflowLintsPackageBeforeUnpackingModx()
     {
-        $release = $this->read('.github/workflows/release.yml');
+        $steps = $this->namedSteps($this->read('.github/workflows/release.yml'));
 
-        $deps = strpos($release, 'run: composer install --no-interaction --prefer-dist');
-        $phpcs = strpos($release, 'run: composer phpcs');
-        $modx = strpos($release, 'name: Install MODX');
+        $deps = $this->singleStepIndex($steps, 'Install root dependencies');
+        $phpcs = $this->singleStepIndex($steps, 'PHPCS');
+        $modx = $this->singleStepIndex($steps, 'Install MODX 2.8.8');
 
-        $this->assertNotFalse($deps, 'release must install the root Composer dependencies');
-        $this->assertNotFalse($phpcs, 'release must run composer phpcs');
-        $this->assertNotFalse($modx, 'release must still install MODX for the transport build');
+        $this->assertStringContainsString(
+            'run: composer install --no-interaction --prefer-dist',
+            $steps[$deps]['body'],
+            'the root dependency step must install the Composer dependencies'
+        );
+        $this->assertStringContainsString(
+            'run: composer phpcs',
+            $steps[$phpcs]['body'],
+            'the PHPCS step must run composer phpcs'
+        );
+
         $this->assertLessThan($phpcs, $deps, 'PHPCS needs the root Composer dependencies');
         $this->assertLessThan(
             $modx,

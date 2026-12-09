@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#183] Non-AJAX subscribe/unsubscribe PRG messages are restored from a signed, short-lived token bound to the newsletter and widget key instead of raw query parameters: forged `sx_message` / `sx_class` values are ignored and other Sendex widgets on the page do not repeat the message.
 - [#184] Subscriber CSV export writes a header row and a UTF-8 BOM (Excel shows Cyrillic correctly), keeps plus-prefixed phone numbers instead of neutralizing them as formulas, and streams rows in pages (1000 per request, max 5000) so large lists are not loaded into memory at once; the manager requests chunks until the export is done.
 - [#185] Manager newsletter create/update rejects names longer than 100 characters, missing templates and invalid From/Reply email addresses; sending from the update window asks to save pending changes first.
+- [#243] The release workflow no longer runs PHPCS over the unpacked MODX install: PHPCS runs before MODX is unpacked into the workspace, so it lints only the package tree.
 
 ## [2.0.3-pl] - 2026-12-07
 
