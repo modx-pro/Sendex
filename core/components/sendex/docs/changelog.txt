@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#179] Manager sending runs in bounded batches: `newsletter/send` and `queue/send_all` process `sendex_queue_limit` rows per request and return `sent`/`skipped`/`failed`/`remaining`; the grid keeps requesting batches with a progress bar and a Cancel button. The queue is streamed with `getIterator`, newsletter/template lookups are memoized for the duration of one flush, and `remaining` counts only rows a next batch could pick. Queue building streams subscribers in batches, preloads duplicates once per batch and inserts each batch in a transaction instead of running dedupe queries per row.
 
 ### Changed
+- [#245] The release workflow refuses to publish a tag unless the latest CI workflow run (PHPUnit matrix, PHPCS/PHPCompatibility, PHPStan, ESLint, integration) for that tag's commit completed successfully, instead of relying only on the PHPUnit and PHPCS steps inside `release.yml`.
 - [#250] CI checks the PHP 8.x ceiling next to the PHP 7.4 floor: PHPCompatibility is updated to the PHP 8-aware 10.0.0-alpha2 (still on PHPCS 3.13.6), `phpcs.xml` pins `testVersion` to 7.4, and a separate PHPCompatibility-only run checks 8.0-8.5 with warnings enabled, so deprecations hidden by `-n` are visible. `curl_close()` calls (a no-op since PHP 8.0, deprecated in 8.5) are removed from the integration HTTP helper.
 
 ### Security

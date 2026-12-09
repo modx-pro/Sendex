@@ -7,9 +7,34 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
+  ci-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # A tag can point at a commit whose CI never ran or failed. Query the
+      # latest CI workflow run for the tagged commit and refuse to publish
+      # unless it completed successfully (#245).
+      - name: Require green CI for the tag commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # HEAD is the tagged commit (annotated tags are peeled by checkout).
+          sha="$(git rev-parse HEAD)"
+          conclusion="$(gh api "repos/${REPO}/actions/runs?head_sha=${sha}&per_page=100" \
+            --jq '[.workflow_runs[] | select(.path == ".github/workflows/php.yml")] | sort_by(.created_at) | last | .conclusion // "missing"')"
+          if [ "$conclusion" != "success" ]; then
+            echo "ERROR: CI for ${sha} is ${conclusion}; refusing to release." >&2
+            exit 1
+          fi
+
   build-release:
+    needs: ci-gate
     runs-on: ubuntu-latest
 
     services:

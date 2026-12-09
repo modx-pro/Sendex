@@ -137,11 +137,33 @@ class CiHardeningContractTest extends TestCase
         );
     }
 
-    public function testReleaseWorkflowHasContentsWritePermission()
+    public function testReleaseWorkflowHasContentsWriteAndActionsReadPermissions()
     {
         $release = $this->read('.github/workflows/release.yml');
 
-        $this->assertMatchesRegularExpression('/^permissions:\n  contents: write$/m', $release);
+        $this->assertMatchesRegularExpression(
+            '/^permissions:\n  contents: write\n  actions: read$/m',
+            $release
+        );
+    }
+
+    public function testReleaseWorkflowRequiresGreenCiForTheTagCommit()
+    {
+        $release = $this->read('.github/workflows/release.yml');
+
+        $this->assertStringContainsString('actions/runs?head_sha=', $release);
+        $this->assertStringContainsString(
+            'select(.path == ".github/workflows/php.yml")',
+            $release
+        );
+        $this->assertStringContainsString('refusing to release', $release);
+        $this->assertStringContainsString('needs: ci-gate', $release);
+
+        $gate = strpos($release, 'ci-gate:');
+        $build = strpos($release, 'build-release:');
+        $this->assertNotFalse($gate, 'release must define the CI gate job');
+        $this->assertNotFalse($build, 'release must still build the transport');
+        $this->assertLessThan($build, $gate);
     }
 
     public function testReleaseNotesExtractionDoesNotDependOnAwkRegexQuoting()
