@@ -9,16 +9,12 @@ Sendex.combo.User = function(config) {
         ,anchor: '99%'
         ,fields: ['username','id','fullname']
         ,pageSize: 20
-        ,url: MODx.modx23
-            ? MODx.config.connector_url
-            : MODx.config.connectors_url + 'security/user.php'
+        ,url: MODx.config.connector_url
         ,editable: true
         ,allowBlank: true
         ,emptyText: _('sendex_select_user')
         ,baseParams: {
-            action: MODx.modx23
-                ? 'security/user/getlist'
-                : 'getlist'
+            action: 'security/user/getlist'
             ,combo: 1
         }
         ,tpl: new Ext.XTemplate(
@@ -47,16 +43,12 @@ Sendex.combo.UserGroup = function(config) {
         ,anchor: '99%'
         ,fields: ['name','id','description']
         ,pageSize: 20
-        ,url: MODx.modx23
-            ? MODx.config.connector_url
-            : MODx.config.connectors_url + 'security/group.php'
+        ,url: MODx.config.connector_url
         ,editable: true
         ,allowBlank: true
         ,emptyText: _('sendex_select_group')
         ,baseParams: {
-            action: MODx.modx23
-                ? 'security/group/getlist'
-                : 'getlist'
+            action: 'security/group/getlist'
             ,combo: 0
         }
         ,tpl: new Ext.XTemplate(

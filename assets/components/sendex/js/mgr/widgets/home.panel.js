@@ -28,7 +28,6 @@ Sendex.panel.Home = function(config) {
                     ,bodyCssClass: 'panel-desc'
                 },{
                     xtype: 'sendex-grid-newsletters'
-                    ,cls: MODx.modx23 ? '' : 'main-wrapper'
                     ,preventRender: true
                 }]
             },{
@@ -40,7 +39,6 @@ Sendex.panel.Home = function(config) {
                     ,bodyCssClass: 'panel-desc'
                 },{
                     xtype: 'sendex-grid-queues'
-                    ,cls: MODx.modx23 ? '' : 'main-wrapper'
                     ,preventRender: true
                 }]
             }]

@@ -37,13 +37,13 @@ Sendex.grid.Queues = function(config) {
             Sendex.utils.getSearchField(this),
             {
                 xtype: 'button',
-                text: '<i class="' + (MODx.modx23 ? 'icon icon-trash-o' : 'fa fa-trash-o') + '"></i> ' + _('sendex_btn_remove_all'),
+                text: '<i class="icon icon-trash-o"></i> ' + _('sendex_btn_remove_all'),
                 handler: this.removeAll,
                 scope: this
             },
             {
                 xtype: 'button',
-                text: '<i class="' + (MODx.modx23 ? 'icon icon-send' : 'fa fa-send') + '"></i> ' + _('sendex_btn_send_all'),
+                text: '<i class="icon icon-send"></i> ' + _('sendex_btn_send_all'),
                 handler: this.sendAll,
                 scope: this
             }

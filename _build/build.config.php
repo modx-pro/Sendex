@@ -54,5 +54,4 @@ $BUILD_RESOLVERS = array(
     'migrations',
     'policy',
     'menu',
-    //'setup',
 );

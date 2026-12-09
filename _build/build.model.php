@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('PKG_NAME')) {
-    require 'build.config.php';
+    require_once __DIR__ . '/build.config.php';
 }
 
 /* define sources */
@@ -18,7 +18,7 @@ $sources = array(
 unset($root);
 
 require_once $sources['source_core'] . '/model/sendex/sxmodxboot.class.php';
-require $sources['build'] . '/includes/functions.php';
+require_once $sources['build'] . '/includes/functions.php';
 
 $modx = sxModxBoot::boot();
 $modx->getService('error', 'error.modError');

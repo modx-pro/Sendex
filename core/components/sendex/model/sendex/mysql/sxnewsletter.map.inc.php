@@ -157,13 +157,5 @@ $xpdo_meta_map['sxNewsletter'] = array(
       'cardinality' => 'one',
       'owner'       => 'foreign',
     ),
-    'Snippet'  =>
-    array(
-      'class'       => 'modSnippet',
-      'local'       => 'snippet',
-      'foreign'     => 'id',
-      'cardinality' => 'one',
-      'owner'       => 'foreign',
-    ),
   ),
 );
