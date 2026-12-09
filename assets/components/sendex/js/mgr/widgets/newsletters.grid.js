@@ -125,7 +125,10 @@ Ext.extend(Sendex.grid.Newsletters,MODx.grid.Grid,Ext.apply({
                         xtype: 'sendex-window-newsletter-update'
                         ,record: r
                         ,listeners: {
-                            success: {fn:function() { this.refresh(); },scope:this}
+                            success: {fn:function() {
+                                this.windows.updateNewsletter.syncOriginalValues();
+                                this.refresh();
+                            },scope:this}
                         }
                     });
                     this.windows.updateNewsletter.fp.getForm().reset();
@@ -357,6 +360,17 @@ Ext.extend(Sendex.window.UpdateNewsletter,MODx.Window,{
                 win.hide();
             }
         });
+    }
+
+    /**
+     * The Save button keeps the window open (submit(false)), so Ext never
+     * touches the field baselines: isDirty() stays true and "Send subscribers"
+     * asks to save again right after a successful save (#253).
+     */
+    ,syncOriginalValues: function() {
+        var form = this.fp.getForm();
+        form.trackResetOnLoad = true;
+        form.setValues(form.getValues());
     }
 });
 Ext.reg('sendex-window-newsletter-update',Sendex.window.UpdateNewsletter);
