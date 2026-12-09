@@ -71,6 +71,18 @@ class SubscribeFlashTest extends TestCase
         $this->assertSame('Подписка оформлена', $flash['message']);
     }
 
+    public function testNullSiteIdPropertyFallsBackToOption()
+    {
+        $this->assertNull($this->modx->site_id);
+
+        $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant');
+
+        $this->assertNotSame('', $token);
+        $this->assertNotNull(
+            sxSubscribeFlash::restore($this->modx, array('sx_flash' => $token), 5, 'instant')
+        );
+    }
+
     public function testSiteIdPropertyWinsOverOption()
     {
         $this->modx->site_id = 'property-site-id';

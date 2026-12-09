@@ -86,6 +86,16 @@ class SubscribeCsrfTest extends TestCase
         $this->assertTrue(TestableSubscribeCsrf::isValid($token, $this->modx));
     }
 
+    public function testNullSiteIdPropertyFallsBackToOption()
+    {
+        $this->assertNull($this->modx->site_id);
+
+        $token = TestableSubscribeCsrf::token($this->modx);
+
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{32}\.[a-f0-9]{64}$/', $token);
+        $this->assertTrue(TestableSubscribeCsrf::isValid($token, $this->modx));
+    }
+
     public function testSiteIdPropertyWinsOverOptionForCookieSignature()
     {
         $this->modx->site_id = 'property-site-id';
