@@ -158,6 +158,24 @@ if (!$template) {
     }
 }
 
+// The policy-template vehicle hardcodes template_group = 1. When group 1 is not
+// the Administrator group, move the template once, but only while it still has
+// that hardcoded default: a group an admin chose deliberately is left alone (#242).
+if ($template && (int) $template->get('template_group') === 1) {
+    $administratorGroup = $modx->getObject($templateGroupClass, array('name' => 'Administrator'));
+    $administratorGroupId = $administratorGroup ? (int) $administratorGroup->get('id') : 0;
+    if ($administratorGroupId > 1) {
+        $template->set('template_group', $administratorGroupId);
+        if (!$template->save()) {
+            $modx->log(
+                modX::LOG_LEVEL_ERROR,
+                '[Sendex] Could not move the Sendex policy template to the Administrator group.'
+            );
+            $success = false;
+        }
+    }
+}
+
 $templateId = $template ? (int) $template->get('id') : 0;
 if ($templateId <= 0) {
     $modx->log(
