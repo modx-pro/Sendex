@@ -50,6 +50,23 @@ class sxQueueBodyRenderer
             return false;
         }
 
+        return self::renderForRecipient($xpdo, $newsletter, $subscriber);
+    }
+
+    /**
+     * Render when the newsletter and subscriber are already resolved (#246).
+     *
+     * @param object $xpdo
+     * @param object|null $newsletter
+     * @param object|null $subscriber
+     * @return string|false
+     */
+    public static function renderForRecipient($xpdo, $newsletter, $subscriber)
+    {
+        if (!$newsletter || !$subscriber) {
+            return false;
+        }
+
         return self::render($xpdo, $newsletter, $subscriber);
     }
 

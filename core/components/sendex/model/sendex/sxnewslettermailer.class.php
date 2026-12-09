@@ -110,14 +110,6 @@ class sxNewsletterMailer
     public static function messageFromQueue($queue)
     {
         $xpdo = $queue->xpdo;
-        $body = (string) self::readField($queue, 'email_body');
-        if (!sxQueueBodyRenderer::usesStoredBody($queue)) {
-            $rendered = sxQueueBodyRenderer::renderForQueue($xpdo, $queue);
-            if ($rendered === false) {
-                return false;
-            }
-            $body = $rendered;
-        }
 
         $headers = self::resolveHeaders($queue, $xpdo);
         $newsletterId = (int) self::readField($queue, 'newsletter_id');
@@ -127,6 +119,19 @@ class sxNewsletterMailer
             if ($newsletter) {
                 $headers = self::resolveHeaders($newsletter, $xpdo);
             }
+        }
+
+        // Resolve the recipient once and share it with the renderer and the
+        // unsubscribe URL builder (#246).
+        $subscriber = sxQueueLink::subscriberForQueue($xpdo, $queue, $newsletterId);
+
+        $body = (string) self::readField($queue, 'email_body');
+        if (!sxQueueBodyRenderer::usesStoredBody($queue)) {
+            $rendered = sxQueueBodyRenderer::renderForRecipient($xpdo, $newsletter, $subscriber);
+            if ($rendered === false) {
+                return false;
+            }
+            $body = $rendered;
         }
 
         $subject = self::sanitizeHeader(self::readField($queue, 'email_subject'));
@@ -141,7 +146,7 @@ class sxNewsletterMailer
             'email_from_name' => $headers['email_from_name'],
             'email_subject'   => $subject,
             'email_reply'     => $headers['email_reply'],
-            'unsubscribe_url' => self::unsubscribeUrlForQueue($xpdo, $queue, $newsletter),
+            'unsubscribe_url' => self::unsubscribeUrlForRecipient($xpdo, $newsletter, $subscriber),
         );
     }
 
@@ -159,12 +164,24 @@ class sxNewsletterMailer
         if (!is_object($newsletter)) {
             $newsletter = $xpdo->getObject('sxNewsletter', $newsletterId);
         }
-        if (!$newsletter) {
-            return '';
-        }
 
         $subscriber = sxQueueLink::subscriberForQueue($xpdo, $queue, $newsletterId);
-        if (!$subscriber) {
+
+        return self::unsubscribeUrlForRecipient($xpdo, $newsletter, $subscriber);
+    }
+
+    /**
+     * Per-recipient unsubscribe URL when the newsletter and subscriber are
+     * already resolved (#246).
+     *
+     * @param object $xpdo
+     * @param object|null $newsletter
+     * @param object|null $subscriber
+     * @return string
+     */
+    public static function unsubscribeUrlForRecipient($xpdo, $newsletter, $subscriber)
+    {
+        if (!$newsletter || !$subscriber) {
             return '';
         }
 

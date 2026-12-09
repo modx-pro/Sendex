@@ -442,6 +442,49 @@ class NewsletterMailerTest extends TestCase
         $this->assertStringContainsString('code=deadbeef', $message['unsubscribe_url']);
     }
 
+    public function testMessageFromQueueResolvesSubscriberOnce()
+    {
+        $this->modx->options['site_start'] = 57;
+
+        $newsletter = new TestableNewsletter($this->modx);
+        $newsletter->set('id', 10);
+        $newsletter->set('template', 1);
+        $this->modx->newsletters[10] = $newsletter;
+        $this->modx->templates[1] = new modTemplate();
+
+        $subscriber = new sxSubscriber($this->modx);
+        $subscriber->fromArray(array(
+            'id'            => 5,
+            'newsletter_id' => 10,
+            'user_id'       => 0,
+            'email'         => 'to@example.com',
+            'code'          => 'deadbeef',
+        ));
+        $this->modx->subscribers[] = $subscriber;
+
+        $queue = new sxQueue($this->modx);
+        $queue->fromArray(array(
+            'id'            => 1,
+            'newsletter_id' => 10,
+            'subscriber_id' => 5,
+            'email_to'      => 'to@example.com',
+            'email_subject' => 'Subject',
+            'email_body'    => '',
+        ));
+
+        $this->modx->getObjectCalls = array();
+        $message = sxNewsletterMailer::messageFromQueue($queue);
+
+        $this->assertIsArray($message);
+        $this->assertSame('Body for to@example.com', $message['email_body']);
+        $this->assertStringContainsString('code=deadbeef', $message['unsubscribe_url']);
+        $this->assertSame(
+            1,
+            $this->modx->getObjectCalls['sxSubscriber'],
+            'The renderer and the unsubscribe URL must share one subscriber lookup'
+        );
+    }
+
     public function testUnsubscribeUrlForQueueEmptyForLegacyRowWithoutCode()
     {
         $this->modx->options['site_start'] = 57;
@@ -475,7 +518,7 @@ class NewsletterMailerTest extends TestCase
         $this->assertStringContainsString('sxNewsletterMailer::configureMailer', $sender);
         $mailer = file_get_contents($base . 'sxnewslettermailer.class.php');
         $this->assertStringContainsString('sxNewsletterMailer::resolveHeaders', $builder);
-        $this->assertStringContainsString('sxQueueBodyRenderer::renderForQueue', $mailer);
+        $this->assertStringContainsString('sxQueueBodyRenderer::renderForRecipient', $mailer);
     }
 
     /**
