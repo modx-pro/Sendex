@@ -6,7 +6,7 @@ Sendex runs email newsletters in MODX Revolution: subscribers, a send queue, and
 
 ## MODX 3 compatibility
 
-Sendex keeps global `sx*` xPDO models (not `MODX\Revolution\sx*`). The integration CI verifies MODX **2.8.8** and **3.2.4**: transport install and reinstall, mgr menu (legacy `modAction` on 2.x, `namespace` + `action` on 3.x), Phinx migrations, `sx*` class map, connector bootstrap, mgr processors and the ExtJS UI.
+Sendex keeps global `sx*` xPDO models (not `MODX\Revolution\sx*`). The integration CI verifies MODX **2.8.8** and **3.2.4**: transport install and reinstall, mgr menu (legacy `modAction` on 2.x, `namespace` + `action` on 3.x), Phinx migrations, `sx*` class map, connector bootstrap and mgr processors. The ExtJS manager UI itself is checked manually.
 
 Build/package notes:
 
@@ -22,7 +22,8 @@ Build/package notes:
 - Guest subscribe with email confirmation; authenticated users subscribe directly
 - Guest rows with the same email merge onto a new/activated `modUser` (no second subscriber row)
 - Queue letters; send one, send all, or flush via cron
-- Export subscriber emails
+- Batched manager sending with a progress bar and Cancel button
+- Export subscriber emails as CSV (paged)
 - English and Russian lexicons
 
 ## Install
@@ -71,13 +72,13 @@ Root `composer.json` is for the test and static-analysis tooling (PHPUnit, PHPCS
 
 ### Uninstall / clean reinstall
 
-Uninstalling the package **keeps** the `sendex_*` tables, their data and the `{prefix}sendex_migrations` metadata table (the uninstall resolver logs this). Reinstalling on top of them is safe: Phinx sees the recorded migrations and leaves the schema alone.
+Uninstalling the package **keeps** the `sendex_*` tables and their data: the uninstall resolver logs "Database tables are preserved during uninstall". The `{table_prefix}sendex_migrations` metadata table is preserved as well, without a separate log message. Reinstalling on top of them is safe: Phinx sees the recorded migrations and leaves the schema alone.
 
-To start from an empty schema, back up first and then drop **both** the `sendex_*` tables and `{prefix}sendex_migrations` (or truncate the metadata table). If you drop only the data tables, Phinx still considers every migration applied and the install will not recreate them.
+To start from an empty schema, back up first and then drop **both** the `sendex_*` tables and `{table_prefix}sendex_migrations` (or truncate the metadata table). If you drop only the data tables, Phinx still considers every migration applied and the install will not recreate them.
 
 ### Upgrading from 1.x (#166)
 
-`BUILD_CHUNK_UPDATE` is `false`, so the transport never overwrites existing chunks. On upgrade the migrations resolver replaces the stock `tpl.Sendex.subscribe.auth`, `tpl.Sendex.subscribe.guest`, and `tpl.Sendex.unsubscribe` chunks with the current CSRF-aware versions **only when their content still matches one of the known pre-CSRF 1.x stock variants** (plain forms and both AJAX widget generations, compared whitespace-insensitively). Customized chunks are left untouched; the resolver logs a warning telling you to add the hidden CSRF field or disable protection. On sites upgraded from 1.x this means a stock chunk that was edited earlier is treated as custom and is not refreshed automatically.
+`BUILD_CHUNK_UPDATE` is `false`, so the transport never overwrites existing chunks. On upgrade the migrations resolver replaces the stock `tpl.Sendex.subscribe.auth`, `tpl.Sendex.subscribe.guest`, and `tpl.Sendex.unsubscribe` chunks with the current CSRF-aware versions **only when their content still matches one of the four known pre-CSRF 1.x stock variants** (1.1.4-era plain form, AJAX widget with `newsletter_id`/`widget_key`, initial AJAX widget, oldest form-wrapping variant; compared whitespace-insensitively). Customized chunks are left untouched; the resolver logs a warning telling you to add the hidden CSRF field or disable protection. On sites upgraded from 1.x this means a stock chunk that was edited earlier is treated as custom and is not refreshed automatically.
 
 CSRF (`sendex_csrf_protect`) is still force-enabled on every upgrade for security (#129). If you keep a custom form chunk, add the hidden field:
 
@@ -98,7 +99,7 @@ The package installs `SendexPolicyTemplate` with four dedicated permissions and 
 | `sendex_send` | Send newsletters and queued email |
 | `sendex_export` | Export subscriber data |
 
-Assign the policy to a user group in the manager ACL, or create your own policy from the template. On upgrade the resolver grants the permissions to manager policies that already had the equivalent `view_document` / `edit_document` access (Administrator always gets all four), so existing managers are not locked out; review the result afterwards, because groups that could send before keep `sendex_send`. Until the policy permissions are installed, processors keep the old `view_document` / `edit_document` fallback.
+Assign the policy to a user group in the manager ACL, or create your own policy from the template. On upgrade the resolver maps existing manager policies onto the new permissions: `sendex_view` from `view_document` or `view_sendex`; `sendex_manage` from `edit_document`, `new_document` or `edit_sendex`; `sendex_send` from `edit_document` or `send_sendex`; `sendex_export` from `edit_document` (Administrator always gets all four). Existing managers are therefore not locked out, but review the result afterwards, because groups that could send before keep `sendex_send`. Until the policy permissions are installed, processors fall back to `view_document` for reads and `edit_document` for writes, sending and export.
 
 ## Front-end
 
@@ -145,7 +146,7 @@ Guest chunk structure (for custom templates):
     <input type="hidden" name="sx_action" value="subscribe">
     <input type="hidden" name="newsletter_id" value="[[+id]]">
     [[+widget_key:notempty=`<input type="hidden" name="sendex_widget_key" value="[[+widget_key]]">`]]
-    <input type="hidden" name="sendex_csrf" value="[[+csrf_token]]">
+    [[+csrf_token:notempty=`<input type="hidden" name="sendex_csrf" value="[[+csrf_token]]">`]]
     <input type="email" name="email" required>
     <button type="submit">Subscribe</button>
   </form>
@@ -196,7 +197,7 @@ Packaged in **System → System Settings**, namespace `sendex`, area "Main":
 | `sendex_queue_limit` | `100` | Rows per cron run / manager send batch |
 | `sendex_unsubscribe_page` | `0` | Resource ID for unsubscribe links; `0` = site start page |
 
-Every package upgrade forces `sendex_csrf_protect` back to `Yes` for security (#129); if you intentionally disable it, set it to `No` again afterwards and keep the hidden `sendex_csrf` field out of custom forms.
+Every package upgrade forces `sendex_csrf_protect` back to `Yes` for security (#129); if you intentionally disable it, set it to `No` again afterwards. Keeping the hidden `sendex_csrf` field in custom forms is harmless: the stock chunks render it only when a token exists.
 
 ## Cron
 
@@ -273,4 +274,4 @@ Cancel a Before event with `$modx->event->output('error message');`. Already-sub
 
 ## License
 
-GPL-2.0. See [LICENSE](LICENSE).
+GPL-2.0-or-later. See [LICENSE](LICENSE).
