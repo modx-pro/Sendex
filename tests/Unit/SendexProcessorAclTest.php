@@ -324,4 +324,33 @@ class SendexProcessorAclTest extends TestCase
         $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 0));
         $this->assertSame(0, $processor->getData()['limit']);
     }
+
+    public function testSubscriberGetListClampsPositiveLimitWithoutExportPermission()
+    {
+        $this->modx->permissions['edit_document'] = false;
+
+        $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 100000));
+        $this->assertSame(200, $processor->getData()['limit']);
+
+        $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 201));
+        $this->assertSame(200, $processor->getData()['limit']);
+
+        $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 200));
+        $this->assertSame(200, $processor->getData()['limit']);
+
+        // The grid's own page size is below the cap and stays untouched.
+        $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 20));
+        $this->assertSame(20, $processor->getData()['limit']);
+
+        // Export users may still request large pages.
+        $this->modx->permissions['sendex_export'] = true;
+        $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 100000));
+        $this->assertSame(100000, $processor->getData()['limit']);
+
+        // Before the ACL is installed, the legacy permission still unlocks it.
+        $this->modx->permissions['sendex_export'] = false;
+        $this->modx->permissions['edit_document'] = true;
+        $processor = new sxSubscriberGetListProcessor($this->modx, array('limit' => 100000));
+        $this->assertSame(100000, $processor->getData()['limit']);
+    }
 }

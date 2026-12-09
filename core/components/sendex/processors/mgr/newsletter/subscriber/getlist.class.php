@@ -12,6 +12,15 @@ class sxSubscriberGetListProcessor extends modObjectGetListProcessor
     /** Page size used when an unprivileged caller asks for an unlimited list. */
     const DEFAULT_LIMIT = 20;
 
+    /**
+     * Largest page an unprivileged caller may request (#240).
+     *
+     * The manager subscriber grid pages with the MODx grid default of 20 rows,
+     * so 200 leaves room for "jump to page" / larger page sizes while keeping
+     * one response to a bounded slice of subscriber PII.
+     */
+    const MAX_LIMIT = 200;
+
     public $objectType = 'sxSubscriber';
     public $classKey = 'sxSubscriber';
     public $defaultSortField = 'id';
@@ -36,14 +45,23 @@ class sxSubscriberGetListProcessor extends modObjectGetListProcessor
      * (email, username, fullname) to a view-only user. Only an export user may
      * request that; everyone else gets one normal page (#170).
      *
+     * Positive limits are capped as well: a view-only user could otherwise
+     * ask for limit=100000 and bypass the unbounded-list mitigation (#240).
+     * Export users keep the old behaviour because they may legitimately read
+     * the whole list.
+     *
      * @return array
      */
     public function getData()
     {
         $limit = (int) $this->getProperty('limit');
         $canExport = sxSendexAcl::allows($this->modx, sxSendexAcl::EXPORT, array('edit_document'));
-        if ($limit <= 0 && !$canExport) {
-            $this->setProperty('limit', self::DEFAULT_LIMIT);
+        if (!$canExport) {
+            if ($limit <= 0) {
+                $this->setProperty('limit', self::DEFAULT_LIMIT);
+            } elseif ($limit > self::MAX_LIMIT) {
+                $this->setProperty('limit', self::MAX_LIMIT);
+            }
         }
 
         return parent::getData();
