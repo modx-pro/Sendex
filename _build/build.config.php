@@ -41,7 +41,9 @@ define('BUILD_TEMPLATE_UPDATE', false);
 define('BUILD_SNIPPET_UPDATE', true);
 define('BUILD_PLUGIN_UPDATE', true);
 define('BUILD_EVENT_UPDATE', true);
-define('BUILD_POLICY_UPDATE', true);
+// The policy vehicle is install-only: updating it on upgrade would overwrite
+// manager changes (revoked permissions, template) with the packaged defaults (#251).
+define('BUILD_POLICY_UPDATE', false);
 define('BUILD_POLICY_TEMPLATE_UPDATE', true);
 define('BUILD_PERMISSION_UPDATE', true);
 

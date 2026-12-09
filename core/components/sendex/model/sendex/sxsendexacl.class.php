@@ -3,11 +3,12 @@
 /**
  * Sendex manager ACL: dedicated permissions with a legacy fallback (#170).
  *
- * The fallback is only active while the Sendex policy permissions are not
- * installed (for example when files were updated without running the package
- * upgrade). Once the policy is installed, the dedicated permissions are the
- * only gate and a content editor can no longer send or export by holding
- * edit_document.
+ * The fallback is only active while the current user's policy does not carry
+ * any Sendex permission (for example when files were updated without running
+ * the package upgrade, or when their group uses a policy created before the
+ * Sendex permissions existed, #244). Once the user has one Sendex permission,
+ * the dedicated permissions are the only gate and a content editor can no
+ * longer send or export by holding edit_document.
  */
 class sxSendexAcl
 {
@@ -52,21 +53,28 @@ class sxSendexAcl
     }
 
     /**
-     * Whether the Sendex policy permissions are installed in this MODX.
+     * Whether the current user's access policy carries a Sendex permission.
+     *
+     * This is deliberately a per-user check. Testing whether any
+     * sendex_manage permission row exists would disable the legacy fallback
+     * for a manager whose own policy has no Sendex permission, hiding the menu
+     * and denying every processor with no warning (#244).
      *
      * @param modX $modx
      * @return bool
      */
     public static function isInstalled($modx)
     {
-        if (!is_object($modx) || !method_exists($modx, 'getObject')) {
+        if (!is_object($modx) || !method_exists($modx, 'hasPermission')) {
             return false;
         }
 
-        $class = class_exists('MODX\\Revolution\\modAccessPermission')
-            ? 'MODX\\Revolution\\modAccessPermission'
-            : 'modAccessPermission';
+        foreach (self::all() as $permission) {
+            if ($modx->hasPermission($permission)) {
+                return true;
+            }
+        }
 
-        return (bool) $modx->getObject($class, array('name' => self::MANAGE));
+        return false;
     }
 }

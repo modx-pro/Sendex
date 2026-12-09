@@ -19,15 +19,19 @@ class ResolvePolicyTest extends TestCase
         $this->modx = new ResolvePolicyModX();
     }
 
-    public function testInstallGrantsAdministratorOnly()
+    public function testInstallGrantsAdministratorAndKeepsManagerCapabilities()
     {
         $administrator = $this->addPolicy(1, 'Administrator', array(
             'view_document' => true,
             'edit_document' => true,
         ));
         $editor = $this->addPolicy(2, 'Editor', array('edit_document' => true));
+        $viewer = $this->addPolicy(3, 'Viewer', array('view_document' => true));
+        $unrelated = $this->addPolicy(4, 'Unrelated', array('some_other_permission' => true));
         $this->addContextAccess(1, $administrator);
         $this->addContextAccess(2, $editor);
+        $this->addContextAccess(3, $viewer);
+        $this->addContextAccess(4, $unrelated);
 
         $this->assertTrue($this->runResolver(xPDOTransport::ACTION_INSTALL));
 
@@ -36,8 +40,17 @@ class ResolvePolicyTest extends TestCase
         $this->assertTrue($administrator->get('data')['sendex_send']);
         $this->assertTrue($administrator->get('data')['sendex_export']);
 
-        $this->assertArrayNotHasKey('sendex_view', $editor->get('data'));
-        $this->assertArrayNotHasKey('sendex_send', $editor->get('data'));
+        $this->assertTrue($editor->get('data')['sendex_view']);
+        $this->assertTrue($editor->get('data')['sendex_manage']);
+        $this->assertTrue($editor->get('data')['sendex_send']);
+        $this->assertTrue($editor->get('data')['sendex_export']);
+
+        $this->assertTrue($viewer->get('data')['sendex_view']);
+        $this->assertArrayNotHasKey('sendex_manage', $viewer->get('data'));
+        $this->assertArrayNotHasKey('sendex_send', $viewer->get('data'));
+        $this->assertArrayNotHasKey('sendex_export', $viewer->get('data'));
+
+        $this->assertArrayNotHasKey('sendex_view', $unrelated->get('data'));
     }
 
     public function testUpgradePreservesExistingCapabilities()
@@ -106,6 +119,38 @@ class ResolvePolicyTest extends TestCase
 
         $this->assertFalse($editor->get('data')['sendex_send']);
         $this->assertTrue($editor->get('data')['sendex_manage']);
+    }
+
+    public function testUpgradeKeepsRevokedPermissionsOnTheSendexPolicy()
+    {
+        $sendexPolicy = $this->addPolicy(10, 'SendexPolicy', array(
+            'sendex_view' => true,
+            'sendex_manage' => true,
+            'sendex_send' => false,
+            'sendex_export' => false,
+        ));
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $data = $sendexPolicy->get('data');
+        $this->assertTrue($data['sendex_view']);
+        $this->assertTrue($data['sendex_manage']);
+        $this->assertFalse($data['sendex_send']);
+        $this->assertFalse($data['sendex_export']);
+        $this->assertGreaterThan(0, (int) $sendexPolicy->get('template'));
+    }
+
+    public function testUpgradeDoesNotAddMissingDefaultsToTheSendexPolicy()
+    {
+        $sendexPolicy = $this->addPolicy(10, 'SendexPolicy', array('sendex_view' => true));
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $data = $sendexPolicy->get('data');
+        $this->assertTrue($data['sendex_view']);
+        $this->assertArrayNotHasKey('sendex_manage', $data);
+        $this->assertArrayNotHasKey('sendex_send', $data);
+        $this->assertArrayNotHasKey('sendex_export', $data);
     }
 
     public function testTemplatePolicyAndPermissionsAreCreatedAndLinked()
