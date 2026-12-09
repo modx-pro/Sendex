@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - [#241] Subscriber CSV export pages by id (`last_id`) instead of OFFSET, so subscribers inserted or removed during an export no longer duplicate or skip rows; plus-prefixed phone numbers are emitted as Excel text cells (leading tab) so Excel keeps the `+`; and the manager writes each chunk straight to disk with the File System Access API when the browser supports it, falling back to the in-memory Blob download.
+- [#247] A settings resolver now adopts the new `sendex_confirm_rate_limit` default (60) on upgrade while the setting still holds the old default 0; configured windows are kept. A deliberately chosen 0 cannot be distinguished and becomes 60 once, so set it back to 0 to disable rate limiting after the upgrade.
 - [#246] The queue mailer resolves the subscriber once per message and shares it between the body renderer and the unsubscribe URL builder instead of loading it twice.
 - [#242] The policy resolver moves `SendexPolicyTemplate` out of the hardcoded template group 1 into the group named `Administrator` (resolved by name), but only while the template still has that default, so a deliberately chosen group is kept.
 - [#252] The menu resolver reuses the menu's current `modAction` only when it belongs to the `sendex` namespace; otherwise it creates a dedicated action, so reconciling Sendex no longer rewrites another component's menu entry.

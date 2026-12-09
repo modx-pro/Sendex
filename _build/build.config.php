@@ -54,6 +54,7 @@ define('BUILD_TEMPLATE_STATIC', false);
 
 $BUILD_RESOLVERS = array(
     'migrations',
+    'settings',
     'policy',
     'menu',
 );
