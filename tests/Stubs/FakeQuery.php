@@ -11,6 +11,15 @@ class FakeQuery
     /** @var int|null */
     public $limit;
 
+    /** @var int */
+    public $offset = 0;
+
+    /** @var array Rows returned by prepare() for bounded export tests. */
+    public $rows = array();
+
+    /** @var FakeQueryStatement|null */
+    public $stmt;
+
     /** @var array<int,array{0:string,1:string,2?:string}> */
     public $joins = array();
 
@@ -37,14 +46,33 @@ class FakeQuery
 
     /**
      * @param int $limit
+     * @param int $offset
      *
      * @return self
      */
-    public function limit($limit)
+    public function limit($limit, $offset = 0)
     {
         $this->limit = (int) $limit;
+        $this->offset = (int) $offset;
 
         return $this;
+    }
+
+    /**
+     * @return FakeQueryStatement
+     */
+    public function prepare()
+    {
+        $rows = $this->rows;
+        if ($this->offset > 0) {
+            $rows = array_slice($rows, $this->offset);
+        }
+        if ($this->limit !== null && $this->limit > 0) {
+            $rows = array_slice($rows, 0, $this->limit);
+        }
+        $this->stmt = new FakeQueryStatement($rows);
+
+        return $this->stmt;
     }
 
     /**

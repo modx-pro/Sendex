@@ -496,48 +496,66 @@ Ext.extend(Sendex.grid.NewsletterSubscribers,MODx.grid.Grid, Ext.apply({
                 if (btn !== 'yes') {
                     return;
                 }
-                MODx.Ajax.request({
-                    url: Sendex.config.connector_url
-                    ,params: {
-                        action: 'mgr/newsletter/subscriber/export'
-                        ,newsletter_id: this.config.record.id
-                    }
-                    ,listeners: {
-                        success: {
-                            fn: function(r) {
-                                var payload = r.object || r;
-                                if (typeof payload.csv === 'undefined' || payload.csv === null) {
-                                    MODx.msg.status({
-                                        title: _('error')
-                                        ,message: _('sendex_subscribers_export_error')
-                                    });
-                                    return;
-                                }
-                                this.saveCsvFile(
-                                    payload.filename || ('subscribers_' + new Date().format('Ymd-His') + '.csv')
-                                    ,payload.csv
-                                );
-                            }
-                            ,scope: this
-                        }
-                        ,failure: {
-                            fn: function() {
-                                MODx.msg.status({
-                                    title: _('error')
-                                    ,message: _('sendex_subscribers_export_error')
-                                });
-                            }
-                            ,scope: this
-                        }
-                    }
-                });
+                this.exportSubscriberChunk(0, [], '');
             }
             ,this
         );
     }
 
+    ,exportSubscriberChunk: function(offset, chunks, filename) {
+        MODx.Ajax.request({
+            url: Sendex.config.connector_url
+            ,params: {
+                action: 'mgr/newsletter/subscriber/export'
+                ,newsletter_id: this.config.record.id
+                ,offset: offset
+            }
+            ,listeners: {
+                success: {
+                    fn: function(r) {
+                        var payload = r.object || r;
+                        if (typeof payload.csv === 'undefined' || payload.csv === null) {
+                            this.exportSubscribersFailed();
+                            return;
+                        }
+                        chunks.push(payload.csv);
+                        filename = filename || payload.filename || '';
+                        if (payload.done) {
+                            this.saveCsvFile(
+                                filename || ('subscribers_' + new Date().format('Ymd-His') + '.csv')
+                                ,chunks
+                            );
+                            return;
+                        }
+                        this.exportSubscriberChunk(payload.offset, chunks, filename);
+                    }
+                    ,scope: this
+                }
+                ,failure: {
+                    fn: function() {
+                        this.exportSubscribersFailed();
+                    }
+                    ,scope: this
+                }
+            }
+        });
+    }
+
+    ,exportSubscribersFailed: function() {
+        MODx.msg.status({
+            title: _('error')
+            ,message: _('sendex_subscribers_export_error')
+        });
+    }
+
     ,saveCsvFile: function(filename, csv) {
-        var blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+        var parts = csv instanceof Array ? csv : [csv];
+        var first = parts.length ? String(parts[0]) : '';
+        // Excel needs the UTF-8 BOM to show Cyrillic correctly (#184).
+        if (first.charCodeAt(0) !== 0xFEFF) {
+            parts = ['\uFEFF'].concat(parts);
+        }
+        var blob = new Blob(parts, {type: 'text/csv;charset=utf-8;'});
         var url = window.URL.createObjectURL(blob);
         var link = document.createElement('a');
         link.setAttribute('href', url);
