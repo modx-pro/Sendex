@@ -99,6 +99,9 @@ class FakeModX extends modX
     /** @var array<int,array> */
     public $storageRows = array();
 
+    /** @var array Rows returned by queries prepared in tests. */
+    public $queryRows = array();
+
     public function __construct()
     {
         $this->services['registry'] = new FakeRegistry($this);
@@ -214,7 +217,10 @@ class FakeModX extends modX
      */
     public function newQuery($class, $criteria = null)
     {
-        return new FakeQuery($class, $criteria);
+        $query = new FakeQuery($class, $criteria);
+        $query->rows = $this->queryRows;
+
+        return $query;
     }
 
     /**

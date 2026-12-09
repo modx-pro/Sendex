@@ -5,6 +5,9 @@
  */
 class sxSubscriberCsv
 {
+    /** UTF-8 byte order mark so Excel decodes Cyrillic correctly (#184). */
+    public const BOM = "\xEF\xBB\xBF";
+
     public const ALLOWED_FIELDS = array(
         'id',
         'user_id',
@@ -67,10 +70,23 @@ class sxSubscriberCsv
     }
 
     /**
-     * @param array[] $rows Associative rows in export field order
+     * Header row for the exported columns.
+     *
+     * @param string[] $fields
      * @return string
      */
-    public static function encode(array $rows)
+    public static function encodeHeader(array $fields)
+    {
+        return self::encodeLine(array_values($fields));
+    }
+
+    /**
+     * CSV body (no BOM, no header) for one chunk of rows.
+     *
+     * @param array[] $rows
+     * @return string
+     */
+    public static function encodeRows(array $rows)
     {
         $fp = fopen('php://temp', 'r+');
         if ($fp === false) {
@@ -78,11 +94,7 @@ class sxSubscriberCsv
         }
 
         foreach ($rows as $row) {
-            $cells = array();
-            foreach (array_values($row) as $value) {
-                $cells[] = self::neutralizeCsvCell($value);
-            }
-            fputcsv($fp, $cells, ',', '"', '\\');
+            self::writeRow($fp, (array) $row);
         }
         rewind($fp);
         $csv = stream_get_contents($fp);
@@ -92,7 +104,26 @@ class sxSubscriberCsv
     }
 
     /**
+     * Complete CSV document: BOM + header + rows.
+     *
+     * @param array[] $rows Associative rows in export field order
+     * @param string[] $fields Header fields; defaults to the first row keys
+     * @return string
+     */
+    public static function encode(array $rows, array $fields = array())
+    {
+        if (empty($fields) && !empty($rows)) {
+            $fields = array_keys(reset($rows));
+        }
+
+        $header = !empty($fields) ? self::encodeHeader($fields) : '';
+
+        return self::BOM . $header . self::encodeRows($rows);
+    }
+
+    /**
      * Prefix formula-like values so Excel/LibreOffice do not execute them.
+     * Phone numbers such as +79001234567 keep their leading plus (#184).
      *
      * @param mixed $value
      * @return string
@@ -100,10 +131,52 @@ class sxSubscriberCsv
     public static function neutralizeCsvCell($value)
     {
         $value = (string) $value;
-        if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value) === 1) {
+        if ($value === '') {
+            return $value;
+        }
+        if (preg_match('/^\+[\d\s()-]+$/', $value) === 1) {
+            return $value;
+        }
+        if (preg_match('/^[=+\-@\t\r]/', $value) === 1) {
             return "'" . $value;
         }
 
         return $value;
+    }
+
+    /**
+     * @param resource $fp
+     * @param array $row
+     * @return void
+     */
+    private static function writeRow($fp, array $row)
+    {
+        $cells = array();
+        foreach (array_values($row) as $value) {
+            $cells[] = self::neutralizeCsvCell($value);
+        }
+        fputcsv($fp, $cells, ',', '"', '\\');
+    }
+
+    /**
+     * @param array $cells
+     * @return string
+     */
+    private static function encodeLine(array $cells)
+    {
+        $fp = fopen('php://temp', 'r+');
+        if ($fp === false) {
+            return '';
+        }
+
+        foreach ($cells as $index => $cell) {
+            $cells[$index] = self::neutralizeCsvCell($cell);
+        }
+        fputcsv($fp, $cells, ',', '"', '\\');
+        rewind($fp);
+        $line = stream_get_contents($fp);
+        fclose($fp);
+
+        return $line === false ? '' : $line;
     }
 }
