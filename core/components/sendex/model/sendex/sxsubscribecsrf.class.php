@@ -253,12 +253,24 @@ class sxSubscribeCsrf
     /**
      * site_id is a random per-install identifier used as the HMAC key.
      *
+     * On stock MODX it is a modX property loaded from config.inc.php, not a
+     * system setting, so the property must win over getOption() (#238).
+     *
      * @param object|null $modx
      * @return string
      */
     protected static function signingKey($modx)
     {
-        if (!is_object($modx) || !method_exists($modx, 'getOption')) {
+        if (!is_object($modx)) {
+            return '';
+        }
+
+        $key = isset($modx->site_id) ? trim((string) $modx->site_id) : '';
+        if ($key !== '') {
+            return $key;
+        }
+
+        if (!method_exists($modx, 'getOption')) {
             return '';
         }
 

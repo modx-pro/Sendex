@@ -52,6 +52,38 @@ class SubscribeFlashTest extends TestCase
         $this->assertSame(0, $flash['unsubscribed']);
     }
 
+    public function testRoundTripUsesSiteIdPropertyWhenOptionMissing()
+    {
+        unset($this->modx->options['site_id']);
+        $this->modx->site_id = 'property-site-id';
+
+        $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant');
+        $this->assertNotSame('', $token);
+
+        $flash = sxSubscribeFlash::restore(
+            $this->modx,
+            array('sx_flash' => $token),
+            5,
+            'instant'
+        );
+
+        $this->assertIsArray($flash);
+        $this->assertSame('Подписка оформлена', $flash['message']);
+    }
+
+    public function testSiteIdPropertyWinsOverOption()
+    {
+        $this->modx->site_id = 'property-site-id';
+        $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant');
+
+        $optionOnly = new FakeModX();
+        $optionOnly->options['site_id'] = 'test-site-id';
+
+        $this->assertNull(
+            sxSubscribeFlash::restore($optionOnly, array('sx_flash' => $token), 5, 'instant')
+        );
+    }
+
     public function testFlashIsScopedToNewsletterAndWidget()
     {
         $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant');
