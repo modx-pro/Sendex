@@ -32,6 +32,9 @@ class FakeModX extends modX
     /** @var int|null */
     public $lastRegisterTtl = null;
 
+    /** @var string|null modX property from config.inc.php, not a system setting */
+    public $site_id = null;
+
     /** @var array<string,mixed> */
     public $options = array(
         'emailsender'           => 'noreply@example.com',
