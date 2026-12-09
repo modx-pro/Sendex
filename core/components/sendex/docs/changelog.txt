@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#170] `subscriber/getlist` no longer dumps the whole subscriber list (email, username, fullname) to a view-only user: `limit=0` is honoured only with `sendex_export`, otherwise it is capped to one page. Sending, export, removal and queue clearing are gated by their own permissions instead of `edit_document`, so a content editor can no longer send to the whole list by default. While the Sendex policy permissions are not installed, processors keep the old `edit_document` / `view_document` fallback.
 - [#180] Opening an unsubscribe link from a letter no longer removes the subscriber: a plain GET renders the confirmation form, so mail link scanners cannot unsubscribe recipients in advance. The new `sendex_unsubscribe_require_confirm` setting (enabled by default) restores immediate GET unsubscribe when disabled.
 
+### Fixed
+- [#181] Confirmation-email rate limiting is claimed per newsletter with an additional per-IP window, so hitting the limit on one newsletter no longer blocks another; the claim is released when the activation email fails to send.
+- [#182] Already-subscribed guests no longer learn that the address is on the list: anonymous guests get the same message (and the same rate-limit claim) as after a confirmation request, and no second confirmation email is sent. Authenticated users keep the explicit "already subscribed" hint.
+- [#183] Non-AJAX subscribe/unsubscribe PRG messages are restored from a signed, short-lived token bound to the newsletter and widget key instead of raw query parameters: forged `sx_message` / `sx_class` values are ignored and other Sendex widgets on the page do not repeat the message.
+- [#184] Subscriber CSV export writes a header row and a UTF-8 BOM (Excel shows Cyrillic correctly), keeps plus-prefixed phone numbers instead of neutralizing them as formulas, and streams rows in pages (1000 per request, max 5000) so large lists are not loaded into memory at once; the manager requests chunks until the export is done.
+- [#185] Manager newsletter create/update rejects names longer than 100 characters, missing templates and invalid From/Reply email addresses; sending from the update window asks to save pending changes first.
+
 ## [2.0.3-pl] - 2026-12-07
 
 ### Added
@@ -49,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - [#146] Newsletters mgr grid template renderer escapes template id and name before HTML output, preventing stored XSS in manager UI.
 - [#132] Subscriber unsubscribe and guest confirm tokens are generated with CSPRNG (`random_bytes(32)`); subscriber `code` column expanded to `CHAR(64)` with backward compatibility for existing 40-char tokens.
-- [#129] Frontend CSRF protection for subscribe/unsubscribe is enabled by default (`sendex_csrf_protect=1`). On every package upgrade, existing `sendex_csrf_protect=0` is flipped to `1` for security; if you intentionally disable CSRF, set it back to `0` after each upgrade. Standard chunks/JS already send the `sendex_csrf` token; custom form chunks must add the hidden `sendex_csrf` field or explicitly disable protection via `&csrfProtect=0` / `sendex_csrf_protect`.
+- [#129] Frontend CSRF protection for subscribe/unsubscribe is enabled by default (`sendex_csrf_protect=1`). On every package upgrade, existing `sendex_csrf_protect=0` is flipped to `1` for security; if you intentionally disable CSRF, set it back to `0` after each upgrade. Standard chunks/JS already send the `sendex_csrf` token; custom form chunks must add the hidden `sendex_csrf` field or explicitly disable protection via `&csrfProtect=0` / `sendex_csrf_protect`. On sites upgraded from 1.x, stock chunks are refreshed only when they still match a known pre-CSRF stock variant; chunks that were edited earlier behave like custom chunks (left as-is with a warning) and need the hidden field added manually (#166).
 - Updated dev/runtime dependencies to resolve Dependabot advisories: `squizlabs/php_codesniffer` 3.13.4 → 3.13.6, `symfony/config` v5.4.46 → v5.4.56, `symfony/filesystem` v5.4.45 → v5.4.56.
 
 ### Fixed
