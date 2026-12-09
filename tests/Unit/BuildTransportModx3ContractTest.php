@@ -43,6 +43,34 @@ class BuildTransportModx3ContractTest extends TestCase
         $this->assertStringContainsString('sendexPrepareModelForBuild', $source);
     }
 
+    public function testBuildScriptsResolveIncludesFromTheirOwnDirectory()
+    {
+        $transport = file_get_contents($this->root . '/_build/build.transport.php');
+        $model = file_get_contents($this->root . '/_build/build.model.php');
+
+        $this->assertStringContainsString("require_once __DIR__ . '/build.config.php'", $transport);
+        $this->assertStringContainsString("file_exists(__DIR__ . '/build.model.php')", $transport);
+        $this->assertStringContainsString("require_once __DIR__ . '/build.model.php'", $transport);
+        $this->assertStringNotContainsString("file_exists('build.model.php')", $transport);
+
+        $this->assertStringContainsString("require_once __DIR__ . '/build.config.php'", $model);
+        $this->assertStringContainsString(
+            "require_once \$sources['build'] . '/includes/functions.php'",
+            $model
+        );
+    }
+
+    public function testLegacyManagerRequestControllerIsNotReferenced()
+    {
+        $class = 'core/components/sendex/model/sendex/request/sendexcontrollerrequest.class.php';
+
+        $this->assertFileDoesNotExist($this->root . '/' . $class);
+        $this->assertStringNotContainsString(
+            'SendexControllerRequest',
+            file_get_contents($this->root . '/core/components/sendex/model/sendex/sendex.class.php')
+        );
+    }
+
     public function testBuildTransportCleansModx3ModelArtifactsWhenSkippingRegeneration()
     {
         $source = file_get_contents($this->root . '/_build/build.transport.php');

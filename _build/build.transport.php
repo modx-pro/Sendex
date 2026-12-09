@@ -6,17 +6,17 @@ $mtime = $mtime[1] + $mtime[0];
 $tstart = $mtime;
 set_time_limit(0);
 
-require_once 'build.config.php';
+require_once __DIR__ . '/build.config.php';
 require_once dirname(dirname(__FILE__)) . '/core/components/' . PKG_NAME_LOWER . '/model/sendex/sxmodxboot.class.php';
 // Boot once: also defines XPDO_CLI_MODE on MODX 3 before it is read below.
 $modx = sxModxBoot::boot();
 // Refresh model (MODX 2 only — MODX 3 generator rewrites sx* maps to sendex\\sx*)
-if (file_exists('build.model.php')) {
+if (file_exists(__DIR__ . '/build.model.php')) {
     require_once __DIR__ . '/includes/functions.php';
     $sendexBuildModx = $modx;
     $sendexModelDir = dirname(dirname(__FILE__)) . '/core/components/' . PKG_NAME_LOWER . '/model/' . PKG_NAME_LOWER;
     if (sendexPrepareModelForBuild($sendexBuildModx, $sendexModelDir)) {
-        require_once 'build.model.php';
+        require_once __DIR__ . '/build.model.php';
     }
     unset($sendexBuildModx);
 }
@@ -292,13 +292,8 @@ $builder->setPackageAttributes(array(
     'changelog' => file_get_contents($sources['docs'] . 'changelog.txt'),
  'license'   => file_get_contents($sources['docs'] . 'license.txt'),
  'readme'    => file_get_contents($sources['docs'] . 'readme.txt'),
-    /*
-    ,'setup-options' => array(
-        'source' => $sources['build'].'setup.options.php',
-    ),
-    */
 ));
-$modx->log(modX::LOG_LEVEL_INFO, 'Added package attributes and setup options.');
+$modx->log(modX::LOG_LEVEL_INFO, 'Added package attributes.');
 
 /* zip up package */
 $modx->log(modX::LOG_LEVEL_INFO, 'Packing up transport package zip...');

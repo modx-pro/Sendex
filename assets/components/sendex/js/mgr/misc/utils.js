@@ -146,7 +146,7 @@ Sendex.utils.renderActions = function(value, props, row) {
             var btnCls = typeof(a['class']) == 'object' && a['class']['button']
                 ? a['class']['button']
                 : '';
-            var iconCls = (MODx.modx23 ? 'icon icon-' : 'fa fa-') + a['icon'];
+            var iconCls = 'icon icon-' + a['icon'];
             var action = Sendex.utils.escapeHtmlAttr(a['type'] || '');
             res.push(
                 '<li>\
@@ -175,7 +175,7 @@ Sendex.utils.getMenu = function(actions, grid) {
         var cls = typeof(a['class']) == 'object' && a['class']['menu']
             ? a['class']['menu']
             : '';
-        cls += ' ' + (MODx.modx23 ? 'icon icon-' : 'fa fa-') + a['icon'];
+        cls += ' icon icon-' + a['icon'];
         menu.push({
             text: '<i class="' + cls + ' x-menu-item-icon"></i> ' + _('sendex_action_' + a['type'])
             ,handler: grid[a['type']]

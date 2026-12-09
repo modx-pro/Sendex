@@ -1,18 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Constant MODX_CORE_PATH not found\.$#'
-			identifier: constant.notFound
-			count: 1
-			path: core/components/sendex/model/sendex/request/sendexcontrollerrequest.class.php
-
-		-
-			message: '#^Method SendexControllerRequest\:\:respond\(\) should return bool but returns string\.$#'
-			identifier: return.type
-			count: 1
-			path: core/components/sendex/model/sendex/request/sendexcontrollerrequest.class.php
-
-		-
 			message: '#^Access to an undefined property modX\:\:\$lexicon\.$#'
 			identifier: property.notFound
 			count: 1

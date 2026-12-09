@@ -10,8 +10,6 @@ class Sendex
 {
     /* @var modX $modx */
     public $modx;
-    /* @var SendexControllerRequest $request */
-    protected $request;
     /** @var array */
     public $config = array();
     public $initialized = array();

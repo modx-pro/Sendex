@@ -28,7 +28,7 @@ Sendex.grid.Newsletters = function(config) {
             ,{header: '', dataIndex: 'actions',width: 75,renderer: Sendex.utils.renderActions, id: 'actions'}
         ]
         ,tbar: [{
-            text: '<i class="' + (MODx.modx23 ? 'icon icon-plus' : 'fa fa-plus') + '"></i> ' + _('sendex_btn_create')
+            text: '<i class="icon icon-plus"></i> ' + _('sendex_btn_create')
             ,handler: this.createNewsletter
             ,scope: this
         }]
@@ -273,7 +273,6 @@ Sendex.window.UpdateNewsletter = function(config) {
                 ,hideMode: 'offsets'
                 ,layout: 'form'
                 ,border: true
-                ,cls: MODx.modx23 ? '' : 'main-wrapper'
                 ,items: [
                     {xtype: 'hidden',name: 'id',id: 'sendex-'+this.ident+'-id'}
                     ,{xtype: 'textfield',fieldLabel: _('sendex_newsletter_name'),name: 'name',id: 'sendex-'+this.ident+'-name',anchor: '100%',maxLength: 100}
@@ -312,14 +311,13 @@ Sendex.window.UpdateNewsletter = function(config) {
                 title: _('sendex_subscribers')
                 ,xtype: 'sendex-grid-newsletter-subscribers'
                 ,layout: 'anchor'
-                ,cls: MODx.modx23 ? '' : 'main-wrapper'
                 ,record: config.record.object
                 ,pageSize: 5
             }]
         }
         ,keys: [{key: Ext.EventObject.ENTER,shift: true,fn: function() {this.submit() },scope: this}]
         ,buttons: [{
-            text: '<i class="' + (MODx.modx23 ? 'icon icon-send' : 'fa fa-send') + '"></i> ' + _('sendex_btn_send_subscribers')
+            text: '<i class="icon icon-send"></i> ' + _('sendex_btn_send_subscribers')
             ,cls: 'primary-button'
             ,handler: this.sendToSubscribers
             ,scope: this
@@ -399,7 +397,7 @@ Sendex.grid.NewsletterSubscribers = function(config) {
         },{
             xtype: 'button',
             hidden: Sendex.config.hideExportButton,
-            text: '<i class="' + (MODx.modx23 ? 'icon icon-arrow-circle-up' : 'fa fa-arrow-circle-up') + '"></i> ' + _('sendex_btn_subscrubers_export'),
+            text: '<i class="icon icon-arrow-circle-up"></i> ' + _('sendex_btn_subscrubers_export'),
             id: 'sendex-export-form',
             cls: 'x-btn-restore-all',
             listeners: {
