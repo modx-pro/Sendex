@@ -156,8 +156,10 @@ class sxSubscribeRegistry
     /**
      * Best-effort lock: deny when an active window exists, otherwise create it.
      *
-     * The key is per newsletter, so subscribing to another newsletter is not
-     * blocked. An optional IP window limits one address range (#181).
+     * The keys are per newsletter, so subscribing to another newsletter is not
+     * blocked. An optional IP window limits one address range (#181). Both
+     * locks are taken in a fixed order (address, then IP) so parallel claims
+     * serialize without deadlocking (#248).
      *
      * @param object $xpdo
      * @param string $email
@@ -173,29 +175,21 @@ class sxSubscribeRegistry
             return true;
         }
 
-        $lockHandle = self::openRateLimitLock($email, $newsletterId);
-        if ($lockHandle && function_exists('flock')) {
-            if (!flock($lockHandle, LOCK_EX)) {
-                fclose($lockHandle);
-                $lockHandle = null;
-            }
-        }
+        $ip = trim((string) $ip);
+        $locks = self::acquireRateLimitLocks($email, $newsletterId, $ip);
 
         $allowed = !self::isConfirmRateLimited($xpdo, $email, $window, $newsletterId);
         if ($allowed && $ip !== '') {
-            $allowed = !self::isIpRateLimited($xpdo, $ip, $window);
+            $allowed = !self::isIpRateLimited($xpdo, $ip, $window, $newsletterId);
         }
         if ($allowed) {
             $allowed = self::touchConfirmRateLimit($xpdo, $email, $window, $newsletterId);
             if ($allowed && $ip !== '') {
-                self::touchIpRateLimit($xpdo, $ip, $window);
+                self::touchIpRateLimit($xpdo, $ip, $window, $newsletterId);
             }
         }
 
-        if ($lockHandle && function_exists('flock')) {
-            flock($lockHandle, LOCK_UN);
-            fclose($lockHandle);
-        }
+        self::releaseRateLimitLocks($locks);
 
         return $allowed;
     }
@@ -206,22 +200,27 @@ class sxSubscribeRegistry
      * @param object $xpdo
      * @param string $email
      * @param int $newsletterId
+     * @param string $ip
      * @return void
      */
-    public static function releaseConfirmRateLimit($xpdo, $email, $newsletterId = 0)
+    public static function releaseConfirmRateLimit($xpdo, $email, $newsletterId = 0, $ip = '')
     {
         self::consume($xpdo, self::rateLimitKey($email, $newsletterId));
+        if (trim((string) $ip) !== '') {
+            self::consume($xpdo, self::ipRateLimitKey($ip, $newsletterId));
+        }
     }
 
     /**
      * @param object $xpdo
      * @param string $ip
      * @param int $window
+     * @param int $newsletterId
      * @return bool
      */
-    protected static function isIpRateLimited($xpdo, $ip, $window)
+    protected static function isIpRateLimited($xpdo, $ip, $window, $newsletterId = 0)
     {
-        $key = self::ipRateLimitKey($ip);
+        $key = self::ipRateLimitKey($ip, $newsletterId);
         $entry = self::consume($xpdo, $key);
         if ($entry === null) {
             return false;
@@ -236,13 +235,14 @@ class sxSubscribeRegistry
      * @param object $xpdo
      * @param string $ip
      * @param int $window
+     * @param int $newsletterId
      * @return bool
      */
-    protected static function touchIpRateLimit($xpdo, $ip, $window)
+    protected static function touchIpRateLimit($xpdo, $ip, $window, $newsletterId = 0)
     {
         return self::store(
             $xpdo,
-            self::ipRateLimitKey($ip),
+            self::ipRateLimitKey($ip, $newsletterId),
             array('ip' => $ip, 'type' => 'confirm_ip_limit'),
             (int) $window
         );
@@ -275,19 +275,85 @@ class sxSubscribeRegistry
 
     /**
      * @param string $ip
+     * @param int $newsletterId
      * @return string
      */
-    private static function ipRateLimitKey($ip)
+    private static function ipRateLimitKey($ip, $newsletterId = 0)
     {
-        return self::RATE_LIMIT_PREFIX . 'ip:' . sha1(trim((string) $ip));
+        return self::RATE_LIMIT_PREFIX
+            . 'ip:'
+            . sha1((int) $newsletterId . '|' . trim((string) $ip));
+    }
+
+    /**
+     * Lock keys in acquisition order: address first, then IP.
+     *
+     * A fixed order means two parallel claims can never wait on each other's
+     * locks. The IP key is shared by every address from that IP, so the
+     * check-then-write of the IP window cannot be bypassed in parallel (#248).
+     *
+     * @param string $email
+     * @param int $newsletterId
+     * @param string $ip
+     * @return array<int,string>
+     */
+    private static function rateLimitLockKeys($email, $newsletterId = 0, $ip = '')
+    {
+        $keys = array(
+            'email:' . (int) $newsletterId . '|' . strtolower(trim((string) $email)),
+        );
+
+        $ip = trim((string) $ip);
+        if ($ip !== '') {
+            $keys[] = 'ip:' . (int) $newsletterId . '|' . $ip;
+        }
+
+        return $keys;
     }
 
     /**
      * @param string $email
      * @param int $newsletterId
+     * @param string $ip
+     * @return array<int,resource>
+     */
+    private static function acquireRateLimitLocks($email, $newsletterId = 0, $ip = '')
+    {
+        $locks = array();
+        foreach (self::rateLimitLockKeys($email, $newsletterId, $ip) as $key) {
+            $handle = self::openRateLimitLock($key);
+            if (!$handle) {
+                continue;
+            }
+            if (function_exists('flock') && !flock($handle, LOCK_EX)) {
+                fclose($handle);
+                continue;
+            }
+            $locks[] = $handle;
+        }
+
+        return $locks;
+    }
+
+    /**
+     * @param array<int,resource> $locks
+     * @return void
+     */
+    private static function releaseRateLimitLocks(array $locks)
+    {
+        foreach (array_reverse($locks) as $handle) {
+            if (function_exists('flock')) {
+                flock($handle, LOCK_UN);
+            }
+            fclose($handle);
+        }
+    }
+
+    /**
+     * @param string $key
      * @return resource|false
      */
-    private static function openRateLimitLock($email, $newsletterId = 0)
+    private static function openRateLimitLock($key)
     {
         if (!function_exists('sys_get_temp_dir') || !function_exists('fopen')) {
             return false;
@@ -296,7 +362,7 @@ class sxSubscribeRegistry
         $path = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
             . DIRECTORY_SEPARATOR
             . 'sendex-confirm-'
-            . sha1((int) $newsletterId . '|' . strtolower(trim((string) $email)))
+            . sha1((string) $key)
             . '.lock';
 
         return @fopen($path, 'c');

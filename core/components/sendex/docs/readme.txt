@@ -61,7 +61,9 @@ System settings (System -> System Settings, namespace sendex):
       Guest subscribe requires email confirmation
   sendex_confirm_rate_limit      60
       Seconds between confirmation emails per address and newsletter, plus a
-      per-IP window; 0 disables
+      per-IP window (also per newsletter); 0 disables. The IP window uses
+      REMOTE_ADDR: behind a proxy/CDN restore the real client address in the
+      web server (mod_remoteip / real_ip); X-Forwarded-For is not trusted.
   sendex_csrf_protect            Yes
       Validate the front-end sendex_csrf token
   sendex_unsubscribe_require_confirm  Yes

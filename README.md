@@ -117,13 +117,15 @@ Assign the policy to a user group in the manager ACL, or create your own policy 
 | `tplUnsubscribe` | `tpl.Sendex.unsubscribe` | Unsubscribe chunk |
 | `tplActivate` | `tpl.Sendex.activate` | Confirmation email chunk |
 | `confirmEmail` | system `sendex_confirm_email` (default `1`) | Guest flow: `1` = confirm link by email; `0` = subscribe immediately |
-| `confirmRateLimit` | system `sendex_confirm_rate_limit` (default `60`) | Seconds between confirmation emails per address and newsletter, plus a per-IP window; `0` disables |
+| `confirmRateLimit` | system `sendex_confirm_rate_limit` (default `60`) | Seconds between confirmation emails per address and newsletter, plus a per-IP window that is also scoped by newsletter; `0` disables |
 | `csrfProtect` | system `sendex_csrf_protect` (default `1`) | Validate the `sendex_csrf` token on subscribe/unsubscribe |
 | `loadJs` | `1` | Register `assets/components/sendex/js/web/sendex.js` for AJAX forms |
 | `widgetKey` | *(empty)* | Optional key when several `[[!Sendex]]` widgets share one page; must match hidden `sendex_widget_key` in the form |
 | `linkTTL` | `1800` | Lifetime of the subscription confirmation link, in seconds |
 
 When `confirmEmail` is off, guest addresses are saved without a confirmation message. Typos and spam signups are harder to catch; use only when you accept that tradeoff.
+
+Confirmation rate limiting reads the visitor address from `$_SERVER['REMOTE_ADDR']`. Behind a reverse proxy or CDN that value is the proxy address, so all visitors share one IP window (per newsletter) and one visitor can exhaust it. Restore the real client address in the web server (Apache `mod_remoteip`, nginx `real_ip` with `set_real_ip_from`) or raise/disable the limit; Sendex does not trust `X-Forwarded-For` itself because clients can forge it.
 
 Several widgets on one page need distinct `&widgetKey=` values (for example `instant` vs `confirm`) so AJAX POST is handled only by the matching snippet instance. Email confirm/unsubscribe links omit `sendex_widget_key`; keep one snippet on the landing page without `widgetKey` to handle those URLs.
 
@@ -190,7 +192,7 @@ Packaged in **System → System Settings**, namespace `sendex`, area "Main":
 | `sendex_export_fields` | `email` | Comma-separated CSV export columns: `id`, `user_id`, `email`, `username`, `fullname`, `phone`, `mobilephone` |
 | `sendex_hide_export_button` | `No` | Hide the subscriber export button |
 | `sendex_confirm_email` | `Yes` | Guest subscribe requires email confirmation |
-| `sendex_confirm_rate_limit` | `60` | Seconds between confirmation emails per address and newsletter, plus a per-IP window; `0` disables |
+| `sendex_confirm_rate_limit` | `60` | Seconds between confirmation emails per address and newsletter, plus a per-IP window that is also scoped by newsletter; `0` disables |
 | `sendex_csrf_protect` | `Yes` | Validate the front-end `sendex_csrf` token |
 | `sendex_unsubscribe_require_confirm` | `Yes` | A plain GET unsubscribe link only shows the confirmation form |
 | `sendex_queue_max_attempts` | `5` | Send attempts per queue email before it is dropped; `0` = unlimited (not recommended) |
