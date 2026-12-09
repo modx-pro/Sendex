@@ -123,7 +123,9 @@ class sxSubscriberCsv
 
     /**
      * Prefix formula-like values so Excel/LibreOffice do not execute them.
-     * Phone numbers such as +79001234567 keep their leading plus (#184).
+     * Phone numbers such as +79001234567 keep their leading plus (#184) and
+     * get a leading tab so Excel treats the cell as text instead of a formula
+     * and does not drop the plus (#241).
      *
      * @param mixed $value
      * @return string
@@ -135,7 +137,7 @@ class sxSubscriberCsv
             return $value;
         }
         if (preg_match('/^\+[\d\s()-]+$/', $value) === 1) {
-            return $value;
+            return "\t" . $value;
         }
         if (preg_match('/^[=+\-@\t\r]/', $value) === 1) {
             return "'" . $value;

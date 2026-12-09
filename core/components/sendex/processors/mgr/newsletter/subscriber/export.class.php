@@ -20,6 +20,9 @@ class sxSubscribersExportProcessor extends modObjectProcessor
     public const DEFAULT_LIMIT = 1000;
     public const MAX_LIMIT = 5000;
 
+    /** Selected only to compute the next keyset cursor; stripped from the CSV. */
+    public const CURSOR_COLUMN = '_cursor_id';
+
 
     /**
      * @return bool
@@ -47,45 +50,57 @@ class sxSubscribersExportProcessor extends modObjectProcessor
             return $this->failure($this->modx->lexicon('sendex_subscribers_export_fields_err'));
         }
 
-        $offset = max(0, (int) $this->getProperty('offset', 0));
+        // Keyset paging: rows may be inserted or removed between requests, so
+        // an OFFSET would skip or repeat subscribers. id > last_id is stable (#241).
+        $lastId = max(0, (int) $this->getProperty('last_id', 0));
         $limit = (int) $this->getProperty('limit', self::DEFAULT_LIMIT);
         if ($limit <= 0) {
             $limit = self::DEFAULT_LIMIT;
         }
         $limit = min($limit, self::MAX_LIMIT);
 
-        $rows = $this->fetchRows($newsletterId, $fields, $limit, $offset);
+        $rows = $this->fetchRows($newsletterId, $fields, $limit, $lastId);
         if ($rows === null) {
             return $this->failure($this->modx->lexicon('sendex_subscribers_export_error'));
         }
 
+        $nextId = $lastId;
+        if ($rows !== array()) {
+            $lastRow = end($rows);
+            $nextId = (int) $lastRow[self::CURSOR_COLUMN];
+            foreach ($rows as $index => $row) {
+                unset($rows[$index][self::CURSOR_COLUMN]);
+            }
+        }
+
         // BOM and header belong to the first chunk only.
-        $csv = $offset === 0
+        $csv = $lastId === 0
             ? sxSubscriberCsv::encode($rows, $fields)
             : sxSubscriberCsv::encodeRows($rows);
 
         return $this->success('', array(
             'filename' => 'subscribers_' . date('Ymd-His') . '.csv',
             'csv'      => $csv,
-            'offset'   => $offset + count($rows),
+            'last_id'  => $nextId,
             'done'     => count($rows) < $limit,
         ));
     }
 
 
     /**
-     * Fetch one bounded page of subscribers ordered by id.
+     * Fetch one bounded page of subscribers after $lastId, ordered by id.
      *
      * @param int $newsletterId
      * @param string[] $fields
      * @param int $limit
-     * @param int $offset
+     * @param int $lastId
      * @return array[]|null Null when the query cannot be executed
      */
-    protected function fetchRows($newsletterId, array $fields, $limit, $offset)
+    protected function fetchRows($newsletterId, array $fields, $limit, $lastId)
     {
         $q = $this->modx->newQuery($this->classKey);
         $q->select(sxSubscriberCsv::selectColumns($fields, $this->classKey));
+        $q->select($this->classKey . '.id AS ' . self::CURSOR_COLUMN);
 
         if (sxSubscriberCsv::needsUserJoin($fields)) {
             $q->leftJoin('modUser', 'User', '`User`.`id`=`sxSubscriber`.`user_id`');
@@ -98,9 +113,13 @@ class sxSubscribersExportProcessor extends modObjectProcessor
             );
         }
 
-        $q->where(array('sxSubscriber.newsletter_id' => $newsletterId));
-        $q->sortby('sxSubscriber.id', 'ASC');
-        $q->limit($limit, $offset);
+        $where = array($this->classKey . '.newsletter_id' => $newsletterId);
+        if ((int) $lastId > 0) {
+            $where[$this->classKey . '.id:>'] = (int) $lastId;
+        }
+        $q->where($where);
+        $q->sortby($this->classKey . '.id', 'ASC');
+        $q->limit($limit);
 
         if (!$q->prepare() || !is_object($q->stmt) || !$q->stmt->execute()) {
             return null;

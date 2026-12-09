@@ -508,48 +508,106 @@ Ext.extend(Sendex.grid.NewsletterSubscribers,MODx.grid.Grid, Ext.apply({
                 if (btn !== 'yes') {
                     return;
                 }
-                this.exportSubscriberChunk(0, [], '');
+                this.startSubscriberExport();
             }
             ,this
         );
     }
 
-    ,exportSubscriberChunk: function(offset, chunks, filename) {
+    // Ask for the destination up front (the picker needs the click gesture) so
+    // chunks can be written as they arrive instead of being kept in memory (#241).
+    ,startSubscriberExport: function() {
+        var me = this;
+        if (typeof window.showSaveFilePicker !== 'function' || !window.isSecureContext) {
+            this.exportSubscriberChunk(0, [], '', null);
+            return;
+        }
+        window.showSaveFilePicker({
+            suggestedName: this.subscriberExportFilename()
+            ,types: [{
+                description: 'CSV'
+                ,accept: {'text/csv': ['.csv']}
+            }]
+        }).then(function(handle) {
+            return handle.createWritable();
+        }).then(function(writable) {
+            me.exportSubscriberChunk(0, [], '', writable);
+        }).catch(function(err) {
+            // AbortError: the user closed the picker, nothing to export.
+            if (err && err.name === 'AbortError') {
+                return;
+            }
+            // Streaming not permitted: fall back to the Blob download.
+            me.exportSubscriberChunk(0, [], '', null);
+        });
+    }
+
+    ,subscriberExportFilename: function() {
+        return 'subscribers_' + new Date().format('Ymd-His') + '.csv';
+    }
+
+    ,exportSubscriberChunk: function(lastId, chunks, filename, writable) {
         MODx.Ajax.request({
             url: Sendex.config.connector_url
             ,params: {
                 action: 'mgr/newsletter/subscriber/export'
                 ,newsletter_id: this.config.record.id
-                ,offset: offset
+                ,last_id: lastId
             }
             ,listeners: {
                 success: {
                     fn: function(r) {
                         var payload = r.object || r;
                         if (typeof payload.csv === 'undefined' || payload.csv === null) {
+                            this.abortSubscriberExport(writable);
                             this.exportSubscribersFailed();
                             return;
                         }
-                        chunks.push(payload.csv);
                         filename = filename || payload.filename || '';
-                        if (payload.done) {
-                            this.saveCsvFile(
-                                filename || ('subscribers_' + new Date().format('Ymd-His') + '.csv')
-                                ,chunks
-                            );
+                        if (writable) {
+                            this.writeSubscriberChunk(writable, payload, chunks, filename);
                             return;
                         }
-                        this.exportSubscriberChunk(payload.offset, chunks, filename);
+                        chunks.push(payload.csv);
+                        if (payload.done) {
+                            this.saveCsvFile(filename || this.subscriberExportFilename(), chunks);
+                            return;
+                        }
+                        this.exportSubscriberChunk(payload.last_id, chunks, filename, null);
                     }
                     ,scope: this
                 }
                 ,failure: {
                     fn: function() {
+                        this.abortSubscriberExport(writable);
                         this.exportSubscribersFailed();
                     }
                     ,scope: this
                 }
             }
+        });
+    }
+
+    ,writeSubscriberChunk: function(writable, payload, chunks, filename) {
+        var me = this;
+        writable.write(payload.csv).then(function() {
+            if (payload.done) {
+                return writable.close();
+            }
+            me.exportSubscriberChunk(payload.last_id, chunks, filename, writable);
+        }).catch(function() {
+            me.exportSubscribersFailed();
+        });
+    }
+
+    ,abortSubscriberExport: function(writable) {
+        if (!writable) {
+            return;
+        }
+        writable.abort().then(function() {
+            return;
+        }, function() {
+            return;
         });
     }
 
