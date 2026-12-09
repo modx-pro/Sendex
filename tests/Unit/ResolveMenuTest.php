@@ -78,6 +78,44 @@ class ResolveMenuTest extends TestCase
         $this->assertCount(1, $modx->menus);
     }
 
+    public function testModx2CreatesNewActionInsteadOfRewritingAnotherNamespace()
+    {
+        $modx = new ResolveMenuModX();
+        $modx->modxVersion = '2';
+        $foreignAction = new ResolveMenuRecord(array(
+            'id' => 42,
+            'namespace' => 'other',
+            'controller' => 'home',
+            'parent' => 0,
+            'haslayout' => 0,
+            'lang_topics' => '',
+            'assets' => '',
+        ));
+        $modx->actions[] = $foreignAction;
+        $menu = new ResolveMenuRecord(array(
+            'id' => 1,
+            'text' => 'sendex',
+            'action' => 42,
+            'permissions' => '',
+        ));
+        $modx->menus[] = $menu;
+
+        $this->assertTrue($this->runResolver($modx));
+
+        // The other namespace's action is untouched; Sendex got its own.
+        $this->assertSame('other', $foreignAction->get('namespace'));
+        $this->assertSame('home', $foreignAction->get('controller'));
+        $this->assertCount(2, $modx->actions);
+
+        $sendexAction = $modx->getObject('modAction', array(
+            'namespace' => 'sendex',
+            'controller' => 'index',
+        ));
+        $this->assertNotNull($sendexAction);
+        $this->assertNotSame(42, (int) $sendexAction->get('id'));
+        $this->assertSame((int) $sendexAction->get('id'), (int) $menu->get('action'));
+    }
+
     public function testModx3CreatesMissingMenuOnceAndIsIdempotent()
     {
         $modx = new ResolveMenuModX();
