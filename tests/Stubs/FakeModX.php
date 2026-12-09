@@ -108,6 +108,9 @@ class FakeModX extends modX
     /** @var array Rows returned by queries prepared in tests. */
     public $queryRows = array();
 
+    /** @var FakeQuery|null Last query built via newQuery(), for SQL-shape assertions. */
+    public $lastQuery = null;
+
     public function __construct()
     {
         $this->services['registry'] = new FakeRegistry($this);
@@ -225,6 +228,7 @@ class FakeModX extends modX
     {
         $query = new FakeQuery($class, $criteria);
         $query->rows = $this->queryRows;
+        $this->lastQuery = $query;
 
         return $query;
     }

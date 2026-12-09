@@ -57,6 +57,30 @@ class QueueSenderTest extends TestCase
         $this->assertSame(1, $calls);
     }
 
+    public function testFlushStopOnErrorOnFullBatchReportsMoreWork()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+        $this->addQueue(3);
+
+        $calls = 0;
+        $stats = sxQueueSender::flush($this->modx, array(
+            'stopOnError' => true,
+            'limit'       => 2,
+            'sendFn'      => function () use (&$calls) {
+                $calls++;
+
+                return $calls === 2 ? 'fail' : true;
+            },
+        ));
+
+        $this->assertSame(1, $stats['sent']);
+        $this->assertSame(1, $stats['failed']);
+        // The loop stopped before the limit+1 probe row: a full batch may
+        // still have claimable rows, so remaining must stay conservative (#262).
+        $this->assertSame(1, $stats['remaining']);
+    }
+
     public function testFlushStopOnErrorContinuesAfterPluginSkip()
     {
         $this->addQueue(1);
@@ -165,6 +189,27 @@ class QueueSenderTest extends TestCase
 
         $this->assertSame(0, $this->modx->getCountCalls, 'remaining must come from the limit+1 probe, not COUNT');
         $this->assertSame(1, $stats['remaining']);
+    }
+
+    public function testFlushFiltersWithClaimableConditionIncludingExpiry()
+    {
+        $this->addQueue(1);
+
+        sxQueueSender::flush($this->modx, array(
+            'sendFn' => function () {
+                return true;
+            },
+        ));
+
+        $this->assertNotNull($this->modx->lastQuery);
+        $where = $this->modx->lastQuery->where;
+        $this->assertContains(sxQueueClaim::claimableCondition(), $where);
+        // The stub reimplements the predicate, so assert the generated query
+        // really carries the expiry guard instead of trusting the stub (#262).
+        $this->assertStringContainsString(
+            'claimed_at IS NULL AND (expires_at IS NULL OR expires_at < CURRENT_TIMESTAMP)',
+            implode(' ', array_filter($where, 'is_string'))
+        );
     }
 
     public function testFlushSkipsRowsWaitingForBackoff()

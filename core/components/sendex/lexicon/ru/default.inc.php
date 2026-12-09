@@ -91,6 +91,7 @@ $_lang['sendex_queue_err_nf'] = 'Письмо не найдено.';
 $_lang['sendex_queue_err_ns'] = 'Не указаны идентификаторы писем.';
 $_lang['sendex_queue_send_success'] = 'Отправлено: [[+sent]], пропущено: [[+skipped]].';
 $_lang['sendex_send_progress'] = 'Отправлено [[+done]] из [[+total]].';
+$_lang['sendex_send_progress_processed'] = 'Обработано писем: [[+done]].';
 $_lang['sendex_send_complete'] = 'Отправка завершена: отправлено [[+sent]], пропущено [[+skipped]], ошибок [[+failed]].';
 $_lang['sendex_send_stopped'] = 'Отправка остановлена: отправлено [[+sent]], пропущено [[+skipped]], ошибок [[+failed]].';
 $_lang['sendex_queue_send_skipped'] = 'Отправка пропущена (уже захвачено, отменено плагином или получатель недоступен).';

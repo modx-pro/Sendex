@@ -138,6 +138,11 @@ class sxQueueSender
                 }
 
                 if ($stopOnError) {
+                    // Stopped before the limit+1 probe row: a full batch may
+                    // still have more work, so do not report remaining = 0 (#262).
+                    if ($limit > 0 && $processed >= $limit) {
+                        $hasMore = true;
+                    }
                     break;
                 }
             }
