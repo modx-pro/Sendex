@@ -104,4 +104,62 @@ class SubscribeRegistryTest extends TestCase
         $this->assertTrue($first);
         $this->assertFalse($second);
     }
+
+    public function testConfirmRateLimitIpWindowIsPerNewsletter(): void
+    {
+        $ip = '203.0.113.5';
+
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, $ip)
+        );
+        $this->assertFalse(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'b@example.com', 60, 1, $ip),
+            'Another address from the same IP must stay limited for the same newsletter'
+        );
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'b@example.com', 60, 2, $ip),
+            'The IP window of one newsletter must not block another newsletter'
+        );
+    }
+
+    public function testReleaseConfirmRateLimitAlsoReleasesIpWindow(): void
+    {
+        $ip = '203.0.113.5';
+
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, $ip)
+        );
+        $this->assertFalse(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, $ip)
+        );
+
+        sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com', 1, $ip);
+
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, $ip),
+            'A retry after a failed activation email must be accepted'
+        );
+    }
+
+    public function testConfirmRateLimitLockIsSharedByIp(): void
+    {
+        $method = new ReflectionMethod('sxSubscribeRegistry', 'rateLimitLockKeys');
+        if (PHP_VERSION_ID < 80100) {
+            $method->setAccessible(true);
+        }
+
+        $first = $method->invoke(null, 'a@example.com', 1, '203.0.113.5');
+        $second = $method->invoke(null, 'b@example.com', 1, '203.0.113.5');
+        $otherNewsletter = $method->invoke(null, 'b@example.com', 2, '203.0.113.5');
+        $otherIp = $method->invoke(null, 'b@example.com', 1, '203.0.113.6');
+
+        $this->assertNotSame($first[0], $second[0], 'The address lock stays per address');
+        $this->assertSame(
+            $first[1],
+            $second[1],
+            'Parallel claims from one IP must serialize on the same IP lock'
+        );
+        $this->assertNotSame($first[1], $otherNewsletter[1], 'Another newsletter must not serialize');
+        $this->assertNotSame($first[1], $otherIp[1], 'Another IP must not serialize');
+    }
 }

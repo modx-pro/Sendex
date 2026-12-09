@@ -219,7 +219,7 @@ if ($handlesRequest) {
                             $placeholders['email_body'] = $modx->getChunk($tplActivate, $placeholders);
                             $response = $Sendex->sendEmail($email, $placeholders);
                             if ($response !== true) {
-                                sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId);
+                                sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId, $clientIp);
                                 $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_send');
                                 $placeholders['error'] = 1;
                             } else {

@@ -72,7 +72,7 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString('$newsletterId,', $source);
         $this->assertStringContainsString('$clientIp', $source);
         $this->assertStringContainsString(
-            "sxSubscribeRegistry::releaseConfirmRateLimit(\$modx, \$email, \$newsletterId)",
+            "sxSubscribeRegistry::releaseConfirmRateLimit(\$modx, \$email, \$newsletterId, \$clientIp)",
             $source
         );
     }
