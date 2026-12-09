@@ -2,11 +2,11 @@
 
 Sendex runs email newsletters in MODX Revolution: subscribers, a send queue, and a front-end form.
 
-**Requirements:** PHP 7.4–8.4, MODX Revolution 2.8+ or 3.x (ExtJS manager).
+**Requirements:** PHP 7.4–8.5, MODX Revolution 2.8+ or 3.x (ExtJS manager).
 
 ## MODX 3 compatibility
 
-Sendex keeps global `sx*` xPDO models (not `MODX\Revolution\sx*`). Verified on MODX **3.2.0-pl** (2026-07-25): transport install, namespace `assets_path`, mgr menu (`namespace` + `action`), Phinx migrations, `sx*` class map, connector bootstrap, mgr processors, ExtJS UI.
+Sendex keeps global `sx*` xPDO models (not `MODX\Revolution\sx*`). The integration CI verifies MODX **2.8.8** and **3.2.4**: transport install and reinstall, mgr menu (legacy `modAction` on 2.x, `namespace` + `action` on 3.x), Phinx migrations, `sx*` class map, connector bootstrap and mgr processors. The ExtJS manager UI itself is checked manually.
 
 Build/package notes:
 
@@ -22,7 +22,8 @@ Build/package notes:
 - Guest subscribe with email confirmation; authenticated users subscribe directly
 - Guest rows with the same email merge onto a new/activated `modUser` (no second subscriber row)
 - Queue letters; send one, send all, or flush via cron
-- Export subscriber emails
+- Batched manager sending with a progress bar and Cancel button
+- Export subscriber emails as CSV (paged)
 - English and Russian lexicons
 
 ## Install
@@ -47,6 +48,8 @@ Current upgrade chain:
 6. `20260725190000_add_queue_claim_fields.php`
 7. `20260725191000_convert_sendex_tables_to_utf8mb4.php`
 8. `20260725192000_normalize_subscriber_email_collation.php`
+9. `20260726120000_expand_subscriber_code_length.php`
+10. `20261207120000_add_queue_claim_token.php`
 
 Before building the transport package, install runtime deps into the component:
 
@@ -65,11 +68,17 @@ composer install --no-dev
 vendor/bin/phinx migrate -c phinx.php
 ```
 
-Root `composer.json` remains for PHPUnit/phpcs only.
+Root `composer.json` is for the test and static-analysis tooling (PHPUnit, PHPCS, PHPStan) only.
+
+### Uninstall / clean reinstall
+
+Uninstalling the package **keeps** the `sendex_*` tables and their data: the uninstall resolver logs "Database tables are preserved during uninstall". The `{table_prefix}sendex_migrations` metadata table is preserved as well, without a separate log message. Reinstalling on top of them is safe: Phinx sees the recorded migrations and leaves the schema alone.
+
+To start from an empty schema, back up first and then drop **both** the `sendex_*` tables and `{table_prefix}sendex_migrations` (or truncate the metadata table). If you drop only the data tables, Phinx still considers every migration applied and the install will not recreate them.
 
 ### Upgrading from 1.x (#166)
 
-`BUILD_CHUNK_UPDATE` is `false`, so the transport never overwrites existing chunks. On upgrade the migrations resolver replaces the stock `tpl.Sendex.subscribe.auth`, `tpl.Sendex.subscribe.guest`, and `tpl.Sendex.unsubscribe` chunks with the current CSRF-aware versions **only when their content still matches one of the known pre-CSRF 1.x stock variants** (the plain form and the AJAX widget variant, compared whitespace-insensitively). Customized chunks are left untouched; the resolver logs a warning telling you to add the hidden CSRF field or disable protection.
+`BUILD_CHUNK_UPDATE` is `false`, so the transport never overwrites existing chunks. On upgrade the migrations resolver replaces the stock `tpl.Sendex.subscribe.auth`, `tpl.Sendex.subscribe.guest`, and `tpl.Sendex.unsubscribe` chunks with the current CSRF-aware versions **only when their content still matches one of the four known pre-CSRF 1.x stock variants** (1.1.4-era plain form, AJAX widget with `newsletter_id`/`widget_key`, initial AJAX widget, oldest form-wrapping variant; compared whitespace-insensitively). Customized chunks are left untouched; the resolver logs a warning telling you to add the hidden CSRF field or disable protection. On sites upgraded from 1.x this means a stock chunk that was edited earlier is treated as custom and is not refreshed automatically.
 
 CSRF (`sendex_csrf_protect`) is still force-enabled on every upgrade for security (#129). If you keep a custom form chunk, add the hidden field:
 
@@ -78,6 +87,19 @@ CSRF (`sendex_csrf_protect`) is still force-enabled on every upgrade for securit
 ```
 
 or explicitly disable protection with `&csrfProtect=`0`` / `sendex_csrf_protect=0` (re-set it after each upgrade).
+
+## Manager permissions (ACL)
+
+The package installs `SendexPolicyTemplate` with four dedicated permissions and a ready-to-use `SendexPolicy`:
+
+| Permission | Gates |
+| --- | --- |
+| `sendex_view` | Manager menu and read processors (newsletters, subscribers, queue) |
+| `sendex_manage` | Create, edit and remove newsletters, subscribers and queue rows |
+| `sendex_send` | Send newsletters and queued email |
+| `sendex_export` | Export subscriber data |
+
+Assign the policy to a user group in the manager ACL, or create your own policy from the template. On upgrade the resolver maps existing manager policies onto the new permissions: `sendex_view` from `view_document` or `view_sendex`; `sendex_manage` from `edit_document`, `new_document` or `edit_sendex`; `sendex_send` from `edit_document` or `send_sendex`; `sendex_export` from `edit_document` (Administrator always gets all four). Existing managers are therefore not locked out, but review the result afterwards, because groups that could send before keep `sendex_send`. Until the policy permissions are installed, processors fall back to `view_document` for reads and `edit_document` for writes, sending and export.
 
 ## Front-end
 
@@ -95,8 +117,11 @@ or explicitly disable protection with `&csrfProtect=`0`` / `sendex_csrf_protect=
 | `tplUnsubscribe` | `tpl.Sendex.unsubscribe` | Unsubscribe chunk |
 | `tplActivate` | `tpl.Sendex.activate` | Confirmation email chunk |
 | `confirmEmail` | system `sendex_confirm_email` (default `1`) | Guest flow: `1` = confirm link by email; `0` = subscribe immediately |
+| `confirmRateLimit` | system `sendex_confirm_rate_limit` (default `60`) | Seconds between confirmation emails per address and newsletter, plus a per-IP window; `0` disables |
+| `csrfProtect` | system `sendex_csrf_protect` (default `1`) | Validate the `sendex_csrf` token on subscribe/unsubscribe |
 | `loadJs` | `1` | Register `assets/components/sendex/js/web/sendex.js` for AJAX forms |
 | `widgetKey` | *(empty)* | Optional key when several `[[!Sendex]]` widgets share one page; must match hidden `sendex_widget_key` in the form |
+| `linkTTL` | `1800` | Lifetime of the subscription confirmation link, in seconds |
 
 When `confirmEmail` is off, guest addresses are saved without a confirmation message. Typos and spam signups are harder to catch; use only when you accept that tradeoff.
 
@@ -115,11 +140,13 @@ Minimal page markup:
 Guest chunk structure (for custom templates):
 
 ```html
-<div class="sendex-widget" data-sendex-widget>
+<div class="sendex-widget" data-sendex-widget data-sendex-newsletter-id="[[+id]]">
   <p class="sendex-message [[+class]]" data-sendex-message><b>[[+message]]</b></p>
   <form action="" method="post" data-sendex-form>
     <input type="hidden" name="sx_action" value="subscribe">
-    <input type="hidden" name="sendex_csrf" value="[[+csrf_token]]">
+    <input type="hidden" name="newsletter_id" value="[[+id]]">
+    [[+widget_key:notempty=`<input type="hidden" name="sendex_widget_key" value="[[+widget_key]]">`]]
+    [[+csrf_token:notempty=`<input type="hidden" name="sendex_csrf" value="[[+csrf_token]]">`]]
     <input type="email" name="email" required>
     <button type="submit">Subscribe</button>
   </form>
@@ -154,12 +181,38 @@ By default a plain GET on this link only renders the confirmation form: mail lin
 
 Letters also carry RFC 8058 headers: `List-Unsubscribe` with the same URL, and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` when the unsubscribe URL is HTTPS. Mail clients that support one-click send a POST to that URL and unsubscribe without opening the page.
 
+## System settings
+
+Packaged in **System → System Settings**, namespace `sendex`, area "Main":
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `sendex_export_fields` | `email` | Comma-separated CSV export columns: `id`, `user_id`, `email`, `username`, `fullname`, `phone`, `mobilephone` |
+| `sendex_hide_export_button` | `No` | Hide the subscriber export button |
+| `sendex_confirm_email` | `Yes` | Guest subscribe requires email confirmation |
+| `sendex_confirm_rate_limit` | `60` | Seconds between confirmation emails per address and newsletter, plus a per-IP window; `0` disables |
+| `sendex_csrf_protect` | `Yes` | Validate the front-end `sendex_csrf` token |
+| `sendex_unsubscribe_require_confirm` | `Yes` | A plain GET unsubscribe link only shows the confirmation form |
+| `sendex_queue_max_attempts` | `5` | Send attempts per queue email before it is dropped; `0` = unlimited (not recommended) |
+| `sendex_queue_limit` | `100` | Rows per cron run / manager send batch |
+| `sendex_unsubscribe_page` | `0` | Resource ID for unsubscribe links; `0` = site start page |
+
+Every package upgrade forces `sendex_csrf_protect` back to `Yes` for security (#129); if you intentionally disable it, set it to `No` again afterwards. Keeping the hidden `sendex_csrf` field in custom forms is harmless: the stock chunks render it only when a token exists.
+
 ## Cron
 
 Process the queue from the site root (or adjust the path):
 
 ```
 php core/components/sendex/cron/send.php
+```
+
+If the MODX core is outside the web root, pass the config path explicitly:
+
+```
+php core/components/sendex/cron/send.php /path/to/config.core.php
+# or
+MODX_CONFIG_CORE=/path/to/config.core.php php core/components/sendex/cron/send.php
 ```
 
 Set the batch size with the `sendex_queue_limit` system setting (default `100`). The same limit bounds one manager send batch: the manager keeps requesting batches with a progress bar until the queue is empty (Cancel stops after the current batch).
@@ -172,7 +225,7 @@ composer test
 composer test:coverage   # needs phpdbg
 ```
 
-Unit tests use lightweight MODX/xPDO stubs (no MODX install). Coverage includes subscription/confirm flows, queue lifecycle events, queue claim, group subscribe, ACL contracts, frontend snippet contracts, and mail header sanitization. CI runs `php -l`, PHPUnit, and PHPCS on PHP 7.4–8.4; one PHP 8.2 job publishes Clover coverage as an artifact.
+Unit tests use lightweight MODX/xPDO stubs (no MODX install). Coverage includes subscription/confirm flows, queue lifecycle events, queue claim, group subscribe, ACL contracts, frontend snippet contracts, and mail header sanitization. CI runs `php -l` and PHPUnit on PHP 7.4–8.5; PHPCS + PHPCompatibility, PHPStan and the Clover coverage upload run on PHP 8.2, and ESLint runs on Node 20.
 
 Real integration scenarios run in a dedicated CI job on MODX 2.8.8 (PHP 8.1) and MODX 3.2.4 (PHP 8.2): build the transport, install and reinstall it, upgrade 1.1.3 / 2.0.2 fixtures, call every manager connector action, and deliver the queue through `cron/send.php` with SMTP interception and a Sendex deprecation/error log gate. Use `MODX_VERSION=2.8.8 .github/scripts/integration.sh` locally with a disposable MySQL and a downloaded MODX zip.
 
@@ -221,4 +274,4 @@ Cancel a Before event with `$modx->event->output('error message');`. Already-sub
 
 ## License
 
-GPL-2.0. See [LICENSE](LICENSE).
+GPL-2.0-or-later. See [LICENSE](LICENSE).
