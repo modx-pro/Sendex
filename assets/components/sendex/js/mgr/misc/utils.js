@@ -45,7 +45,9 @@ Sendex.utils.showBatchResult = function(totals) {
 /**
  * Run a batched processor until it reports remaining = 0 (#179).
  *
- * The processor must return {sent, skipped, failed, remaining} in `object`.
+ * The processor returns {sent, skipped, failed, remaining} in `object`.
+ * `remaining` is a boolean "more work" flag (#249), not a row count, so the
+ * progress bar is indeterminate and only the processed total is shown (#262).
  * Cancel stops the loop after the current batch.
  *
  * @param {Object} config params, title, text, onComplete, url
@@ -55,6 +57,36 @@ Sendex.utils.runBatches = function(config) {
     const params = Ext.apply({}, config.params || {});
     const totals = {sent: 0, skipped: 0, failed: 0, remaining: 0};
     let stopped = false;
+    let pulse = 0;
+    let pulseTimer = null;
+
+    const processed = function() {
+        return totals.sent + totals.skipped + totals.failed;
+    };
+
+    const renderProgress = function() {
+        Ext.Msg.updateProgress(
+            pulse,
+            _('sendex_send_progress_processed', {done: processed()})
+        );
+    };
+
+    const startPulse = function() {
+        if (pulseTimer !== null) {
+            return;
+        }
+        pulseTimer = setInterval(function() {
+            pulse = (pulse + 0.1) % 1;
+            renderProgress();
+        }, 500);
+    };
+
+    const stopPulse = function() {
+        if (pulseTimer !== null) {
+            clearInterval(pulseTimer);
+            pulseTimer = null;
+        }
+    };
 
     Ext.Msg.show({
         title: config.title || '',
@@ -71,6 +103,7 @@ Sendex.utils.runBatches = function(config) {
     });
 
     const finish = function() {
+        stopPulse();
         Ext.Msg.hide();
         if (typeof config.onComplete === 'function') {
             totals.stopped = stopped;
@@ -94,12 +127,8 @@ Sendex.utils.runBatches = function(config) {
                     totals.failed += Number(batch.failed || 0);
                     totals.remaining = Number(batch.remaining || 0);
 
-                    const done = totals.sent + totals.skipped + totals.failed;
-                    const total = done + totals.remaining;
-                    Ext.Msg.updateProgress(
-                        total > 0 ? done / total : 1,
-                        _('sendex_send_progress', {done: done, total: total})
-                    );
+                    renderProgress();
+                    startPulse();
 
                     // Queue only on the first call; later calls just deliver (#179).
                     params.skip_queue = 1;
@@ -110,6 +139,7 @@ Sendex.utils.runBatches = function(config) {
                     }
                 }, scope: this},
                 failure: {fn: function(r) {
+                    stopPulse();
                     Ext.Msg.hide();
                     const message = (r && r.message)
                         || (r && r.a && r.a.result && r.a.result.message)

@@ -63,6 +63,61 @@ class QueueClaimTest extends TestCase
         $this->assertSame(1, (int) $this->modx->queues[0]->get('attempts'));
     }
 
+    public function testClaimSqlKeepsExpiryGuard()
+    {
+        $queue = $this->queue(40, 'sql-guard@example.com');
+        $this->modx->queues[] = $queue;
+
+        $this->assertTrue(sxQueueClaim::tryClaim($this->modx, 40));
+
+        $claimSql = '';
+        foreach ($this->modx->getConnection()->executions as $execution) {
+            if (strpos($execution['sql'], 'attempts = attempts + 1') !== false) {
+                $claimSql = $execution['sql'];
+                break;
+            }
+        }
+
+        $this->assertNotSame('', $claimSql);
+        $this->assertStringContainsString(sxQueueClaim::claimableCondition(), $claimSql);
+        // FakePdoStatement reimplements the predicate, so assert the real SQL
+        // still guards backoff rows instead of trusting the stub (#262).
+        $this->assertStringContainsString('expires_at < CURRENT_TIMESTAMP', $claimSql);
+    }
+
+    public function testBackoffReleaseUsesDatabaseClock()
+    {
+        $this->modx->options['sendex_queue_max_attempts'] = 5;
+        $queue = $this->queue(41, 'db-clock@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+
+        $result = sxQueueDeliver::send($queue, function () {
+            return 'SMTP down';
+        });
+
+        $this->assertSame('SMTP down', $result);
+
+        $backoff = null;
+        foreach ($this->modx->getConnection()->executions as $execution) {
+            if (
+                strpos($execution['sql'], 'claimed_at = NULL') !== false
+                && strpos($execution['sql'], 'INTERVAL ? SECOND') !== false
+            ) {
+                $backoff = $execution;
+                break;
+            }
+        }
+
+        $this->assertNotNull($backoff);
+        $this->assertStringContainsString(
+            'expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ? SECOND)',
+            $backoff['sql']
+        );
+        // The delay is bound as seconds, not as a PHP-formatted timestamp.
+        $this->assertSame(60, (int) $backoff['values'][0]);
+    }
+
     public function testTryClaimUsesAtomicDeleteWithoutPreloadingRow()
     {
         $this->modx->queues[] = $this->queue(8, 'atomic@example.com');

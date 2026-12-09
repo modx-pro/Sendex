@@ -107,7 +107,7 @@ class FakePdoStatement
         if (
             stripos($this->sql, 'UPDATE ') === 0
             && strpos($this->sql, 'claimed_at = NULL') !== false
-            && strpos($this->sql, 'expires_at = ?') !== false
+            && strpos($this->sql, 'expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ? SECOND)') !== false
         ) {
             $this->affectedRows = $this->releaseClaimRowWithBackoff($values);
 
@@ -368,7 +368,7 @@ class FakePdoStatement
      */
     private function releaseClaimRowWithBackoff(array $values)
     {
-        $expiresAt = isset($values[0]) ? (string) $values[0] : null;
+        $delay = isset($values[0]) ? max(0, (int) $values[0]) : 0;
         $id = isset($values[1]) ? (int) $values[1] : 0;
         $token = (strpos($this->sql, 'claimed_by = ?') !== false && isset($values[2])) ? (string) $values[2] : '';
         if ($id <= 0) {
@@ -388,7 +388,9 @@ class FakePdoStatement
 
             $queue->set('claimed_at', null);
             $queue->set('claimed_by', null);
-            $queue->set('expires_at', $expiresAt);
+            // The real SQL computes this with the database clock; PHP time is
+            // close enough for the stub.
+            $queue->set('expires_at', date('Y-m-d H:i:s', time() + $delay));
             $this->syncStorageRow($queue);
 
             return 1;

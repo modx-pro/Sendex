@@ -450,8 +450,8 @@ class sxQueueDeliver
         if (self::releaseClaimWithBackoffSql($xpdo, $id, $delay, $claimToken)) {
             if (method_exists($queue, 'set')) {
                 $queue->set('claimed_at', null);
-                $queue->set('expires_at', date('Y-m-d H:i:s', time() + $delay));
                 $queue->set('claimed_by', null);
+                // expires_at is computed by the database clock in the SQL above.
             }
 
             return 'released';
@@ -564,16 +564,16 @@ class sxQueueDeliver
         }
 
         $delaySeconds = max(0, (int) $delaySeconds);
-        $expiresAt = date('Y-m-d H:i:s', time() + $delaySeconds);
         $claimToken = is_string($claimToken) ? $claimToken : '';
 
         if ($claimToken !== '') {
             $stmt = $connection->prepare(
                 'UPDATE ' . $table
-                . ' SET claimed_at = NULL, claimed_by = NULL, expires_at = ?'
+                . ' SET claimed_at = NULL, claimed_by = NULL,'
+                . ' expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ? SECOND)'
                 . ' WHERE id = ? AND (claimed_by = ? OR claimed_by IS NULL OR claimed_by = \'\')'
             );
-            if ($stmt && $stmt->execute(array($expiresAt, $id, $claimToken))) {
+            if ($stmt && $stmt->execute(array($delaySeconds, $id, $claimToken))) {
                 if (method_exists($stmt, 'rowCount') && (int) $stmt->rowCount() === 0) {
                     return false;
                 }
@@ -586,9 +586,12 @@ class sxQueueDeliver
         }
 
         $stmt = $connection->prepare(
-            'UPDATE ' . $table . ' SET claimed_at = NULL, expires_at = ? WHERE id = ?'
+            'UPDATE ' . $table
+            . ' SET claimed_at = NULL,'
+            . ' expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ? SECOND)'
+            . ' WHERE id = ?'
         );
-        if (!$stmt || !$stmt->execute(array($expiresAt, $id))) {
+        if (!$stmt || !$stmt->execute(array($delaySeconds, $id))) {
             return false;
         }
 

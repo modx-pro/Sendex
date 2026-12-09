@@ -90,6 +90,7 @@ $_lang['sendex_queue_err_nf'] = 'Queues not found.';
 $_lang['sendex_queue_err_ns'] = 'Queues ids not specified.';
 $_lang['sendex_queue_send_success'] = 'Sent [[+sent]] letter(s), skipped [[+skipped]].';
 $_lang['sendex_send_progress'] = 'Sent [[+done]] of [[+total]].';
+$_lang['sendex_send_progress_processed'] = 'Processed [[+done]] queue items.';
 $_lang['sendex_send_complete'] = 'Sending finished: sent [[+sent]], skipped [[+skipped]], failed [[+failed]].';
 $_lang['sendex_send_stopped'] = 'Sending stopped: sent [[+sent]], skipped [[+skipped]], failed [[+failed]].';
 $_lang['sendex_queue_send_skipped'] = 'Send skipped (already claimed, cancelled by plugin, or recipient ineligible).';
