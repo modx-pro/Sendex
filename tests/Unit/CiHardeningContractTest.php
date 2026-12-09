@@ -97,6 +97,25 @@ class CiHardeningContractTest extends TestCase
         $this->assertLessThan($build, $phpcs);
     }
 
+    public function testReleaseWorkflowLintsPackageBeforeUnpackingModx()
+    {
+        $release = $this->read('.github/workflows/release.yml');
+
+        $deps = strpos($release, 'run: composer install --no-interaction --prefer-dist');
+        $phpcs = strpos($release, 'run: composer phpcs');
+        $modx = strpos($release, 'name: Install MODX');
+
+        $this->assertNotFalse($deps, 'release must install the root Composer dependencies');
+        $this->assertNotFalse($phpcs, 'release must run composer phpcs');
+        $this->assertNotFalse($modx, 'release must still install MODX for the transport build');
+        $this->assertLessThan($phpcs, $deps, 'PHPCS needs the root Composer dependencies');
+        $this->assertLessThan(
+            $modx,
+            $phpcs,
+            'PHPCS must run before MODX is unpacked into the workspace, or it lints the MODX core (#243)'
+        );
+    }
+
     public function testReleaseWorkflowHasContentsWritePermission()
     {
         $release = $this->read('.github/workflows/release.yml');
