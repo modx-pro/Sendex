@@ -181,6 +181,40 @@ class ResolvePolicyTest extends TestCase
         $this->assertTrue($policies[0]->get('data')['sendex_send']);
     }
 
+    public function testUpgradeMovesTemplateFromHardcodedGroupToAdministratorGroup()
+    {
+        $this->modx->objects['modAccessPolicyTemplateGroup'] = array(
+            new ResolvePolicyRecord(array('id' => 7, 'name' => 'Administrator')),
+        );
+        $template = new ResolvePolicyRecord(array(
+            'id' => 50,
+            'name' => 'SendexPolicyTemplate',
+            'template_group' => 1,
+        ));
+        $this->modx->objects['modAccessPolicyTemplate'] = array($template);
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $this->assertSame(7, (int) $template->get('template_group'));
+    }
+
+    public function testUpgradeKeepsDeliberatelyChosenTemplateGroup()
+    {
+        $this->modx->objects['modAccessPolicyTemplateGroup'] = array(
+            new ResolvePolicyRecord(array('id' => 7, 'name' => 'Administrator')),
+        );
+        $template = new ResolvePolicyRecord(array(
+            'id' => 50,
+            'name' => 'SendexPolicyTemplate',
+            'template_group' => 5,
+        ));
+        $this->modx->objects['modAccessPolicyTemplate'] = array($template);
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $this->assertSame(5, (int) $template->get('template_group'));
+    }
+
     public function testAdministratorKeepsAccessWhenThePolicyTemplateCannotBeCreated()
     {
         $this->modx->failNewObjectFor[] = 'modAccessPolicyTemplate';

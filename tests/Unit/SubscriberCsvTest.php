@@ -43,7 +43,7 @@ class SubscriberCsvTest extends TestCase
 
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
         $this->assertStringStartsWith("\xEF\xBB\xBFemail,phone\n", $csv);
-        $this->assertStringEndsWith("a@example.com,+79001234567\n", $csv);
+        $this->assertStringEndsWith("a@example.com,\"\t+79001234567\"\n", $csv);
     }
 
     public function testEncodeDerivesHeaderFromFirstRowWhenFieldsOmitted(): void
@@ -80,10 +80,11 @@ class SubscriberCsvTest extends TestCase
         $this->assertStringContainsString('"Be,e"', $csv);
     }
 
-    public function testPhoneNumbersKeepLeadingPlus(): void
+    public function testPhoneNumbersKeepLeadingPlusAsExcelText(): void
     {
-        $this->assertSame('+79001234567', sxSubscriberCsv::neutralizeCsvCell('+79001234567'));
-        $this->assertSame('+7 (900) 123-45-67', sxSubscriberCsv::neutralizeCsvCell('+7 (900) 123-45-67'));
+        // A leading tab makes Excel treat the cell as text instead of a formula (#241).
+        $this->assertSame("\t+79001234567", sxSubscriberCsv::neutralizeCsvCell('+79001234567'));
+        $this->assertSame("\t+7 (900) 123-45-67", sxSubscriberCsv::neutralizeCsvCell('+7 (900) 123-45-67'));
         // Not a phone: still protected as a formula.
         $this->assertSame("'+1234abc", sxSubscriberCsv::neutralizeCsvCell('+1234abc'));
     }
@@ -125,23 +126,23 @@ class SubscriberCsvTest extends TestCase
 
         $this->assertStringNotContainsString('fetchAll', $source);
         $this->assertStringContainsString('fetch(PDO::FETCH_ASSOC)', $source);
-        $this->assertStringContainsString('limit($limit, $offset)', $source);
+        $this->assertStringContainsString('$q->limit($limit);', $source);
         $this->assertStringContainsString('sortby(', $source);
-        $this->assertStringContainsString("'offset'", $source);
+        $this->assertStringContainsString("'last_id'", $source);
+        $this->assertStringContainsString('id:>', $source);
         $this->assertStringContainsString("'done'", $source);
         $this->assertStringContainsString('sxSubscriberCsv::encodeRows', $source);
     }
 
-    public function testExportProcessorReturnsBoundedChunks(): void
+    public function testExportProcessorReturnsBoundedChunksWithKeysetCursor(): void
     {
         require_once dirname(__DIR__, 2)
             . '/core/components/sendex/processors/mgr/newsletter/subscriber/export.class.php';
 
         $modx = new FakeModX();
         $modx->queryRows = array(
-            array('email' => 'a@example.com'),
-            array('email' => 'b@example.com'),
-            array('email' => 'c@example.com'),
+            array('email' => 'a@example.com', '_cursor_id' => 1),
+            array('email' => 'b@example.com', '_cursor_id' => 2),
         );
 
         $processor = new sxSubscribersExportProcessor($modx, array(
@@ -154,18 +155,25 @@ class SubscriberCsvTest extends TestCase
             "\xEF\xBB\xBFemail\na@example.com\nb@example.com\n",
             $response['object']['csv']
         );
-        $this->assertSame(2, $response['object']['offset']);
+        $this->assertSame(2, $response['object']['last_id']);
         $this->assertFalse($response['object']['done']);
 
+        $modx->queryRows = array(
+            array('email' => 'c@example.com', '_cursor_id' => 3),
+        );
         $processor = new sxSubscribersExportProcessor($modx, array(
             'newsletter_id' => 5,
             'limit'         => 2,
-            'offset'        => 2,
+            'last_id'       => 2,
         ));
         $response = $processor->process();
         $this->assertSame("c@example.com\n", $response['object']['csv']);
-        $this->assertSame(3, $response['object']['offset']);
+        $this->assertSame(3, $response['object']['last_id']);
         $this->assertTrue($response['object']['done']);
+
+        // The second request pages by id, not by a shifting OFFSET.
+        $this->assertSame(2, $modx->lastQuery->where['sxSubscriber.id:>']);
+        $this->assertSame(0, $modx->lastQuery->offset);
     }
 
     public function testManagerDownloadAddsBomAndLoopsChunks(): void
@@ -177,8 +185,26 @@ class SubscriberCsvTest extends TestCase
 
         $this->assertStringContainsString('exportSubscriberChunk', $source);
         $this->assertStringContainsString('payload.done', $source);
+        $this->assertStringContainsString('payload.last_id', $source);
         $this->assertStringContainsString('\uFEFF', $source);
         $this->assertStringContainsString('charCodeAt(0) !== 0xFEFF', $source);
         $this->assertStringContainsString('new Blob(parts', $source);
+    }
+
+    public function testManagerWritesExportChunksIncrementallyWhenSupported(): void
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/widgets/newsletters.grid.js'
+        );
+        $this->assertNotFalse($source);
+
+        // File System Access API: each chunk is written to disk, not kept in memory.
+        $this->assertStringContainsString('showSaveFilePicker', $source);
+        $this->assertStringContainsString('createWritable', $source);
+        $this->assertStringContainsString('writable.write(payload.csv)', $source);
+        $this->assertStringContainsString('writable.close()', $source);
+        $this->assertStringContainsString('abortSubscriberExport', $source);
+        // Browsers without the API still fall back to the Blob download.
+        $this->assertStringContainsString('saveCsvFile', $source);
     }
 }

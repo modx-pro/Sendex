@@ -82,7 +82,12 @@ if ($usesModAction) {
         }
         $currentActionId = (int) $currentActionId;
         if ($currentActionId > 0) {
-            $action = $modx->getObject('modAction', $currentActionId);
+            $currentAction = $modx->getObject('modAction', $currentActionId);
+            // Never rewrite an action owned by another namespace/controller:
+            // that would break the other menu entry using it (#252).
+            if ($currentAction && (string) $currentAction->get('namespace') === $expectedNamespace) {
+                $action = $currentAction;
+            }
         }
         if (!$action) {
             $action = $modx->newObject('modAction');

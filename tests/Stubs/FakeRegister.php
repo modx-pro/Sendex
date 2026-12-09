@@ -48,15 +48,13 @@ class FakeRegister
     public function read(array $options = array())
     {
         $path = $this->modx->lastRegisterPath;
-        $prefix = '/sendex/subscribe/';
-        if (strpos($path, $prefix) === 0) {
-            $hash = substr($path, strlen($prefix));
-            if ($hash !== '' && isset($this->modx->registryEntries[$hash])) {
-                $entry = $this->modx->registryEntries[$hash];
-                unset($this->modx->registryEntries[$hash]);
+        $pos = strrpos($path, '/');
+        $hash = $pos === false ? '' : substr($path, $pos + 1);
+        if ($hash !== '' && isset($this->modx->registryEntries[$hash])) {
+            $entry = $this->modx->registryEntries[$hash];
+            unset($this->modx->registryEntries[$hash]);
 
-                return array($entry);
-            }
+            return array($entry);
         }
 
         return array();
