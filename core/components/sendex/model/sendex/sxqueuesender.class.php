@@ -64,18 +64,22 @@ class sxQueueSender
         $criteria = !empty($options['criteria']) && is_array($options['criteria'])
             ? $options['criteria']
             : array();
+        $limit = isset($options['limit']) && (int) $options['limit'] > 0
+            ? (int) $options['limit']
+            : 0;
 
         $query = $xpdo->newQuery('sxQueue');
         $claimFields = sxQueueSchema::ensureClaimFields($xpdo);
         if ($claimFields) {
-            $query->where('(claimed_at IS NULL OR (expires_at IS NOT NULL AND expires_at < NOW()))');
+            $query->where(sxQueueClaim::claimableCondition());
         }
         if ($criteria !== array()) {
             $query->where($criteria);
         }
         $query->sortby('id', 'ASC');
-        if (isset($options['limit']) && (int) $options['limit'] > 0) {
-            $query->limit((int) $options['limit']);
+        if ($limit > 0) {
+            // One extra row tells us whether more work exists without a COUNT (#249).
+            $query->limit($limit + 1);
         }
 
         $stats = array(
@@ -87,10 +91,18 @@ class sxQueueSender
         );
 
         // Memoize newsletter/template per flush; iterate rows instead of loading all (#179).
+        $processed = 0;
+        $hasMore = false;
         sxObjectCache::enable();
         try {
             $queues = $xpdo->getIterator('sxQueue', $query);
             foreach ($queues as $queue) {
+                if ($limit > 0 && $processed >= $limit) {
+                    // The limit+1 probe row: there is more work for a next batch.
+                    $hasMore = true;
+                    break;
+                }
+                $processed++;
                 $result = call_user_func($sendFn, $queue);
                 if ($result === true) {
                     $stats['sent']++;
@@ -133,16 +145,10 @@ class sxQueueSender
             sxObjectCache::reset();
         }
 
-        // Count only rows a next batch could actually pick: claimed/backoff rows
-        // would otherwise keep the mgr progress loop alive forever (#179).
-        $remainingQuery = $xpdo->newQuery('sxQueue');
-        if ($claimFields) {
-            $remainingQuery->where('(claimed_at IS NULL OR (expires_at IS NOT NULL AND expires_at < NOW()))');
-        }
-        if ($criteria !== array()) {
-            $remainingQuery->where($criteria);
-        }
-        $stats['remaining'] = (int) $xpdo->getCount('sxQueue', $remainingQuery);
+        // Boolean "more work" flag from the limit+1 probe: no COUNT over the
+        // unindexed claim columns after every batch (#249). Backoff rows are
+        // not claimable, so they never keep the mgr progress loop alive (#254).
+        $stats['remaining'] = $hasMore ? 1 : 0;
 
         $newsletterId = 0;
         if (!empty($options['criteria']['newsletter_id'])) {

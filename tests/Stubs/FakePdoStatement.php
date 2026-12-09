@@ -304,10 +304,13 @@ class FakePdoStatement
             $claimedAt = $queue->get('claimed_at');
             $expiresAt = $queue->get('expires_at');
             $hasClaim = $claimedAt !== null && $claimedAt !== '';
-            $isExpired = $expiresAt !== null
-                && $expiresAt !== ''
-                && strtotime((string) $expiresAt) < time();
+            $hasExpiry = $expiresAt !== null && $expiresAt !== '';
+            $isExpired = $hasExpiry && strtotime((string) $expiresAt) < time();
             if ($hasClaim && !$isExpired) {
+                return 0;
+            }
+            // Unclaimed row still waiting for backoff (#254).
+            if (!$hasClaim && $hasExpiry && !$isExpired) {
                 return 0;
             }
 

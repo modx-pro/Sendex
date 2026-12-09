@@ -65,6 +65,21 @@ class sxQueueClaim
     }
 
     /**
+     * SQL condition for a row this worker may claim.
+     *
+     * A row released after a send failure keeps claimed_at = NULL and gets
+     * expires_at = now + backoff, so an unclaimed row is claimable only when
+     * expires_at is empty or already past (#254).
+     *
+     * @return string
+     */
+    public static function claimableCondition()
+    {
+        return '((claimed_at IS NULL AND (expires_at IS NULL OR expires_at < CURRENT_TIMESTAMP))'
+            . ' OR (expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP))';
+    }
+
+    /**
      * @return string
      */
     public static function lastStrategy()
@@ -120,7 +135,7 @@ class sxQueueClaim
             . ' attempts = attempts + 1,'
             . ' expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ' . self::CLAIM_TTL_SECONDS . ' SECOND)'
             . ' WHERE id = ?'
-            . ' AND (claimed_at IS NULL OR (expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP))';
+            . ' AND ' . self::claimableCondition();
         $stmt = $connection->prepare($sqlWithOwner);
         if (!$stmt) {
             // Only fall through when schema mismatch is confirmed.
@@ -147,7 +162,7 @@ class sxQueueClaim
             . ' attempts = attempts + 1,'
             . ' expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ' . self::CLAIM_TTL_SECONDS . ' SECOND)'
             . ' WHERE id = ?'
-            . ' AND (claimed_at IS NULL OR (expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP))';
+            . ' AND ' . self::claimableCondition();
         $stmt = $connection->prepare($sql);
         if (!$stmt) {
             return null;

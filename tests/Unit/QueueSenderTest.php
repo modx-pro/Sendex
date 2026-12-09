@@ -150,6 +150,81 @@ class QueueSenderTest extends TestCase
         $this->assertSame(1, $stats['remaining']);
     }
 
+    public function testFlushDoesNotCountRemainingPerBatch()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+        $this->addQueue(3);
+
+        $stats = sxQueueSender::flush($this->modx, array(
+            'limit'  => 1,
+            'sendFn' => function () {
+                return true;
+            },
+        ));
+
+        $this->assertSame(0, $this->modx->getCountCalls, 'remaining must come from the limit+1 probe, not COUNT');
+        $this->assertSame(1, $stats['remaining']);
+    }
+
+    public function testFlushSkipsRowsWaitingForBackoff()
+    {
+        $backoff = $this->addQueue(1);
+        $backoff->set('claimed_at', null);
+        $backoff->set('expires_at', date('Y-m-d H:i:s', time() + 600));
+        $this->addQueue(2);
+
+        $seen = array();
+        $stats = sxQueueSender::flush($this->modx, array(
+            'sendFn' => function ($queue) use (&$seen) {
+                $seen[] = (int) $queue->get('id');
+
+                return true;
+            },
+        ));
+
+        $this->assertSame(array(2), $seen);
+        $this->assertSame(1, $stats['sent']);
+    }
+
+    public function testFlushBackoffOnlyQueueReportsNoRemaining()
+    {
+        $backoff = $this->addQueue(1);
+        $backoff->set('claimed_at', null);
+        $backoff->set('expires_at', date('Y-m-d H:i:s', time() + 600));
+
+        $calls = 0;
+        $stats = sxQueueSender::flush($this->modx, array(
+            'sendFn' => function () use (&$calls) {
+                $calls++;
+
+                return true;
+            },
+        ));
+
+        $this->assertSame(0, $calls);
+        $this->assertSame(0, $stats['sent']);
+        $this->assertSame(0, $stats['remaining']);
+    }
+
+    public function testFlushSendsRowAfterBackoffExpires()
+    {
+        $row = $this->addQueue(1);
+        $row->set('claimed_at', null);
+        $row->set('expires_at', date('Y-m-d H:i:s', time() - 60));
+
+        $seen = array();
+        sxQueueSender::flush($this->modx, array(
+            'sendFn' => function ($queue) use (&$seen) {
+                $seen[] = (int) $queue->get('id');
+
+                return true;
+            },
+        ));
+
+        $this->assertSame(array(1), $seen);
+    }
+
     public function testFlushMemoizesNewsletterAndTemplatePerBatch()
     {
         $newsletter = new TestableNewsletter($this->modx);

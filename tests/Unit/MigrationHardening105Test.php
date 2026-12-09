@@ -57,7 +57,12 @@ class MigrationHardening105Test extends TestCase
         $this->assertStringContainsString('SET claimed_at = CURRENT_TIMESTAMP,', $source);
         $this->assertStringContainsString('attempts = attempts + 1,', $source);
         $this->assertStringContainsString('expires_at = DATE_ADD', $source);
-        $this->assertStringContainsString('claimed_at IS NULL OR (expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP)', $source);
+        $this->assertStringContainsString('self::claimableCondition()', $source);
+        // Backoff rows (claimed_at = NULL, expires_at in the future) stay unclaimable (#254).
+        $this->assertStringContainsString(
+            'claimed_at IS NULL AND (expires_at IS NULL OR expires_at < CURRENT_TIMESTAMP)',
+            $source
+        );
     }
 
     public function testMigrationsDeclareExpectedSchemaOperations()
