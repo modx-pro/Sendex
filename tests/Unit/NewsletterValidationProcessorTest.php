@@ -194,6 +194,106 @@ class NewsletterValidationProcessorTest extends TestCase
         $this->assertSame(array(), $processor->errors);
     }
 
+    public function testCreateRejectsTypeConfusedTemplateValues()
+    {
+        // Values that used to pass through a bare (int) cast as template 0/7 (#280).
+        foreach (array(-5, 0.5, 7.0, true, '7.5', 'abc', array(7)) as $template) {
+            $processor = $this->createProcessor(array(
+                'name'     => 'Newsletter',
+                'template' => $template,
+            ));
+
+            $this->assertFalse($processor->beforeSet(), 'template ' . var_export($template, true));
+            $this->assertSame('sendex_newsletter_err_template_nf', $processor->errors['template']);
+        }
+    }
+
+    public function testCreateAcceptsPaddedTemplateIdAndNormalizesIt()
+    {
+        $processor = $this->createProcessor(array(
+            'name'     => 'Newsletter',
+            'template' => ' 7 ',
+        ));
+
+        $this->assertTrue($processor->beforeSet());
+        $this->assertSame(7, $processor->getProperty('template'));
+    }
+
+    public function testCreateRejectsWhitespaceOnlyAndNonStringNames()
+    {
+        $whitespace = $this->createProcessor(array(
+            'name'     => '   ',
+            'template' => 7,
+        ));
+        $this->assertFalse($whitespace->beforeSet());
+        $this->assertSame('field_required', $whitespace->errors['name']);
+
+        $arrayName = $this->createProcessor(array(
+            'name'     => array(str_repeat('a', 200)),
+            'template' => 7,
+        ));
+        $this->assertFalse($arrayName->beforeSet());
+        $this->assertSame('field_required', $arrayName->errors['name']);
+    }
+
+    public function testCreateAcceptsNameThatIsZeroString()
+    {
+        $processor = $this->createProcessor(array(
+            'name'     => '0',
+            'template' => 7,
+        ));
+
+        $this->assertTrue($processor->beforeSet());
+        $this->assertSame(array(), $processor->errors);
+    }
+
+    public function testCreateRejectsSenderLongerThanColumn()
+    {
+        // Filter-valid (local part at the 64-char limit, long domain labels)
+        // but longer than the varchar(191) column: it used to pass validation
+        // and fail/truncate at save time (#280).
+        $long = str_repeat('a', 64) . '@' . str_repeat('b', 63) . '.' . str_repeat('c', 63) . '.com';
+        $this->assertGreaterThan(191, strlen($long));
+        $this->assertNotFalse(filter_var($long, FILTER_VALIDATE_EMAIL));
+
+        $processor = $this->createProcessor(array(
+            'name'       => 'Newsletter',
+            'template'   => 7,
+            'email_from' => $long,
+        ));
+
+        $this->assertFalse($processor->beforeSet());
+        $this->assertArrayHasKey('email_from', $processor->errors);
+    }
+
+    public function testCreateAcceptsSenderAtColumnLimit()
+    {
+        $exact = str_repeat('a', 64) . '@' . str_repeat('b', 63) . '.' . str_repeat('c', 58) . '.com';
+        $this->assertSame(191, strlen($exact));
+
+        $processor = $this->createProcessor(array(
+            'name'       => 'Newsletter',
+            'template'   => 7,
+            'email_from' => $exact,
+        ));
+
+        $this->assertTrue($processor->beforeSet());
+        $this->assertArrayNotHasKey('email_from', $processor->errors);
+    }
+
+    public function testUpdateRejectsTypeConfusedTemplateAndWhitespaceName()
+    {
+        $processor = $this->updateProcessor(array(
+            'id'       => 3,
+            'name'     => '   ',
+            'template' => -5,
+        ));
+
+        $this->assertFalse($processor->beforeSet());
+        $this->assertSame('field_required', $processor->errors['name']);
+        $this->assertSame('sendex_newsletter_err_template_nf', $processor->errors['template']);
+    }
+
     public function testUpdateKeepsActiveWhenPropertyOmitted()
     {
         $processor = $this->updateProcessor(array(
