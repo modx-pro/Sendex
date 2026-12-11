@@ -147,6 +147,9 @@ class sxSubscribeConfirm
      * @param int $newsletterId
      * @param string $ip
      * @param bool $isAuthenticated
+     * @param bool $alreadyClaimed the caller already took the locked claim
+     *                             before resolving the status (#271); skip the
+     *                             internal claim so the window is not touched twice
      * @return array{message:string,error:int,subscribed:int}
      */
     public static function alreadySubscribedOutcome(
@@ -155,7 +158,8 @@ class sxSubscribeConfirm
         $window = 0,
         $newsletterId = 0,
         $ip = '',
-        $isAuthenticated = false
+        $isAuthenticated = false,
+        $alreadyClaimed = false
     ) {
         if ($isAuthenticated) {
             return array(
@@ -165,7 +169,10 @@ class sxSubscribeConfirm
             );
         }
 
-        if (!sxSubscribeRegistry::claimConfirmRateLimit($modx, $email, $window, $newsletterId, $ip)) {
+        if (
+            !$alreadyClaimed
+            && !sxSubscribeRegistry::claimConfirmRateLimit($modx, $email, $window, $newsletterId, $ip)
+        ) {
             return array(
                 'message'    => $modx->lexicon('sendex_subscribe_err_rate_limited'),
                 'error'      => 1,

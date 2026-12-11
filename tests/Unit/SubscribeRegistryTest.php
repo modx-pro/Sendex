@@ -72,11 +72,58 @@ class SubscribeRegistryTest extends TestCase
     public function testConfirmRateLimitClaimAndRelease(): void
     {
         $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+        $owner = sxSubscribeRegistry::lastClaimToken();
         $this->assertFalse(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+
+        sxSubscribeRegistry::releaseConfirmRateLimit(
+            $this->modx,
+            'a@example.com',
+            0,
+            '',
+            $owner
+        );
+
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+    }
+
+    public function testReleaseWithOwnerTokenOnlyRemovesOwnEntry(): void
+    {
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+        $owner = sxSubscribeRegistry::lastClaimToken();
+        $this->assertNotSame('', $owner);
+
+        // A foreign/late release with a non-matching owner must not free
+        // the window (#271).
+        sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com', 0, '', 'not-the-owner');
+        $this->assertFalse(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+
+        sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com', 0, '', $owner);
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+    }
+
+    public function testLateReleaseDoesNotDeleteSuccessorEntry(): void
+    {
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+        $firstOwner = sxSubscribeRegistry::lastClaimToken();
+        sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com', 0, '', $firstOwner);
+
+        // Successor claims the freed window; the predecessor's late release
+        // (e.g. SMTP slower than the window) must not delete it (#271).
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+        sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com', 0, '', $firstOwner);
+
+        $this->assertFalse(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+    }
+
+    public function testEmptyOwnerReleaseDoesNotDeleteOwnedEntry(): void
+    {
+        // A legacy/empty-owner release (e.g. a window=0 claim in another
+        // request) must never delete an entry minted by a real claim (#271).
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
 
         sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com');
 
-        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+        $this->assertFalse(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
     }
 
     public function testConfirmRateLimitIsPerNewsletter(): void
@@ -136,11 +183,12 @@ class SubscribeRegistryTest extends TestCase
         $this->assertTrue(
             sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, $ip)
         );
+        $owner = sxSubscribeRegistry::lastClaimToken();
         $this->assertFalse(
             sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, $ip)
         );
 
-        sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com', 1, $ip);
+        sxSubscribeRegistry::releaseConfirmRateLimit($this->modx, 'a@example.com', 1, $ip, $owner);
 
         $this->assertTrue(
             sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1, $ip),

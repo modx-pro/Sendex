@@ -158,73 +158,118 @@ if ($handlesRequest) {
                     $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
                     $clientIp = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
                     // Guest branch: never pass mgr session user id when web is anonymous (#164).
-                    $guestResult = $newsletter->subscribeGuest(
-                        $email,
-                        $isAuthenticated ? (int) $modx->user->id : 0,
-                        $linkTTL,
-                        $requireConfirm
-                    );
-                    if ($guestResult['status'] === 'already') {
-                        // #182: guests get the same answer as after a confirmation
-                        // request, so the form cannot enumerate list membership.
-                        // No second confirmation email is sent.
-                        $alreadyOutcome = sxSubscribeConfirm::alreadySubscribedOutcome(
-                            $modx,
-                            $email,
-                            $confirmRateLimit,
-                            $newsletterId,
-                            $clientIp,
-                            $isAuthenticated
-                        );
-                        $placeholders['message'] = $alreadyOutcome['message'];
-                        $placeholders['error'] = $alreadyOutcome['error'];
-                        if ($alreadyOutcome['subscribed']) {
-                            $params['newsletter_id'] = $newsletterId;
-                            $params['sx_subscribed'] = 1;
-                        }
-                    } elseif ($guestResult['status'] === 'invalid') {
-                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_wrong');
-                        $placeholders['error'] = 1;
-                    } elseif ($guestResult['status'] === 'rate_limited') {
-                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
-                        $placeholders['error'] = 1;
-                    } elseif ($guestResult['status'] === 'subscribed') {
-                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_confirmed');
-                        $params['sx_confirmed'] = 1;
-                    } elseif ($guestResult['status'] === 'error') {
-                        $placeholders['message'] = $guestResult['message'];
-                        $placeholders['error'] = 1;
-                    } elseif ($guestResult['status'] === 'confirm') {
-                        // Locked claim: per newsletter + optional IP window (#181).
-                        $claimed = sxSubscribeRegistry::claimConfirmRateLimit(
-                            $modx,
-                            $email,
-                            $confirmRateLimit,
-                            $newsletterId,
-                            $clientIp
-                        );
-                        if (!$claimed) {
+                    // Anonymous confirm flow takes the locked rate-limit claim before any
+                    // registry write (#271): checkEmail() stores the confirm hash, and a
+                    // denied claim must not leave orphan hashes behind. Authenticated
+                    // requests keep the previous order (session-bound, no guest abuse).
+                    $preClaimed = false;
+                    $claimOwner = '';
+                    if ($requireConfirm && !$isAuthenticated) {
+                        if (!sxSubscriberMatch::isValidEmail($email)) {
+                            $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_wrong');
+                            $placeholders['error'] = 1;
+                        } elseif (sxSubscribeRegistry::claimConfirmRateLimit($modx, $email, $confirmRateLimit, $newsletterId, $clientIp)) {
+                            $preClaimed = true;
+                            $claimOwner = sxSubscribeRegistry::lastClaimToken();
+                        } else {
                             $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
                             $placeholders['error'] = 1;
-                        } else {
-                            $params['hash'] = $guestResult['hash'];
-                            $params['sx_action'] = 'confirm';
-                            $params['newsletter_id'] = $newsletterId;
-                            $placeholders['link'] = $modx->makeUrl(
-                                $modx->resource->id,
-                                $modx->context->key,
-                                $params,
-                                'full'
+                        }
+                    }
+                    $releasePreClaim = function () use ($modx, $email, $newsletterId, $clientIp, $preClaimed, $claimOwner) {
+                        if ($preClaimed) {
+                            sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId, $clientIp, $claimOwner);
+                        }
+                    };
+                    if (empty($placeholders['message'])) {
+                        $guestResult = $newsletter->subscribeGuest(
+                            $email,
+                            $isAuthenticated ? (int) $modx->user->id : 0,
+                            $linkTTL,
+                            $requireConfirm
+                        );
+                        if ($guestResult['status'] === 'already') {
+                            // #182: guests get the same answer as after a confirmation
+                            // request, so the form cannot enumerate list membership.
+                            // No second confirmation email is sent. The claim was
+                            // already taken above for anonymous guests (#271).
+                            $alreadyOutcome = sxSubscribeConfirm::alreadySubscribedOutcome(
+                                $modx,
+                                $email,
+                                $confirmRateLimit,
+                                $newsletterId,
+                                $clientIp,
+                                $isAuthenticated,
+                                $preClaimed
                             );
-                            $placeholders['email_body'] = $modx->getChunk($tplActivate, $placeholders);
-                            $response = $Sendex->sendEmail($email, $placeholders);
-                            if ($response !== true) {
-                                sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId, $clientIp);
-                                $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_send');
+                            $placeholders['message'] = $alreadyOutcome['message'];
+                            $placeholders['error'] = $alreadyOutcome['error'];
+                            if ($alreadyOutcome['subscribed']) {
+                                $params['newsletter_id'] = $newsletterId;
+                                $params['sx_subscribed'] = 1;
+                            }
+                        } elseif ($guestResult['status'] === 'invalid') {
+                            $releasePreClaim();
+                            $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_wrong');
+                            $placeholders['error'] = 1;
+                        } elseif ($guestResult['status'] === 'rate_limited') {
+                            $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
+                            $placeholders['error'] = 1;
+                        } elseif ($guestResult['status'] === 'subscribed') {
+                            $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_confirmed');
+                            $params['sx_confirmed'] = 1;
+                        } elseif ($guestResult['status'] === 'error') {
+                            $releasePreClaim();
+                            $placeholders['message'] = $guestResult['message'];
+                            $placeholders['error'] = 1;
+                        } elseif ($guestResult['status'] === 'confirm') {
+                            // Locked claim: per newsletter + optional IP window (#181).
+                            // Anonymous guests claimed it before the hash existed (#271).
+                            $claimed = $preClaimed;
+                            if (!$claimed) {
+                                $claimed = sxSubscribeRegistry::claimConfirmRateLimit(
+                                    $modx,
+                                    $email,
+                                    $confirmRateLimit,
+                                    $newsletterId,
+                                    $clientIp
+                                );
+                                $claimOwner = sxSubscribeRegistry::lastClaimToken();
+                            }
+                            if (!$claimed) {
+                                // Authenticated fallback minted the hash before
+                                // claiming: a denied claim must not leave it usable.
+                                sxSubscribeRegistry::consume($modx, $guestResult['hash']);
+                                $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
                                 $placeholders['error'] = 1;
                             } else {
-                                $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_subscribed');
-                                $params['sx_subscribed'] = 1;
+                                $params['hash'] = $guestResult['hash'];
+                                $params['sx_action'] = 'confirm';
+                                $params['newsletter_id'] = $newsletterId;
+                                try {
+                                    $placeholders['link'] = $modx->makeUrl(
+                                        $modx->resource->id,
+                                        $modx->context->key,
+                                        $params,
+                                        'full'
+                                    );
+                                    $placeholders['email_body'] = $modx->getChunk($tplActivate, $placeholders);
+                                    $response = $Sendex->sendEmail($email, $placeholders);
+                                } catch (Throwable $e) {
+                                    $response = $e->getMessage();
+                                }
+                                if ($response !== true) {
+                                    // The hash was minted for this send only: consume
+                                    // it so a failed attempt leaves nothing usable
+                                    // behind, and release only our own claim (#271).
+                                    sxSubscribeRegistry::consume($modx, $guestResult['hash']);
+                                    sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId, $clientIp, $claimOwner);
+                                    $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_send');
+                                    $placeholders['error'] = 1;
+                                } else {
+                                    $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_subscribed');
+                                    $params['sx_subscribed'] = 1;
+                                }
                             }
                         }
                     }
