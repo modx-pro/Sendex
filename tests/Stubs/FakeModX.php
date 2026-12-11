@@ -533,6 +533,39 @@ class FakeModX extends modX
         return null;
     }
 
+    /** @var int */
+    public $transactionDepth = 0;
+
+    /**
+     * @return bool
+     */
+    public function beginTransaction()
+    {
+        $this->transactionDepth++;
+
+        return true;
+    }
+
+    /**
+     * @return bool
+     */
+    public function commit()
+    {
+        $this->transactionDepth = max(0, $this->transactionDepth - 1);
+
+        return true;
+    }
+
+    /**
+     * @return bool
+     */
+    public function rollBack()
+    {
+        $this->transactionDepth = 0;
+
+        return true;
+    }
+
     /**
      * @param FakeQuery|array|null $criteria
      *
@@ -586,11 +619,16 @@ class FakeModX extends modX
      */
     private function queueMatchesWhere(array $where, $queue)
     {
+        // Trigger on the production claimable-condition string itself, so a
+        // production change to the fragment moves the stub with it (#284).
+        $claimable = class_exists('sxQueueClaim', false)
+            ? sxQueueClaim::claimableCondition()
+            : 'claimed_at IS NULL';
         foreach ($where as $key => $value) {
             if (is_int($key)) {
                 if (
                     is_string($value)
-                    && strpos($value, 'claimed_at IS NULL') !== false
+                    && strpos($value, $claimable) !== false
                     && !$this->queueIsClaimAvailable($queue)
                 ) {
                     return false;

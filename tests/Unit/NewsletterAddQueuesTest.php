@@ -85,6 +85,7 @@ class NewsletterAddQueuesTest extends TestCase
         $this->modx->queueSaveDuplicateForEmail = 'guest2@example.com';
 
         $this->assertSame(2, $this->newsletter->addQueues());
+        $this->assertSame(0, $this->modx->transactionDepth, 'batch transaction must be committed');
         $emails = array();
         foreach ($this->modx->queues as $queue) {
             $emails[] = $queue->get('email_to');
