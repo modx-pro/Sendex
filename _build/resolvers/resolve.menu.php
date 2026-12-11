@@ -83,9 +83,16 @@ if ($usesModAction) {
         $currentActionId = (int) $currentActionId;
         if ($currentActionId > 0) {
             $currentAction = $modx->getObject('modAction', $currentActionId);
-            // Never rewrite an action owned by another namespace/controller:
-            // that would break the other menu entry using it (#252).
-            if ($currentAction && (string) $currentAction->get('namespace') === $expectedNamespace) {
+            // Never rewrite an action owned by another namespace, or one another
+            // menu entry still references: that would break the other entry
+            // (#252, #279). Legacy same-namespace actions referenced only by
+            // this menu keep the intended migration to sendex/index.
+            $sharedWithAnotherMenu = (int) $modx->getCount('modMenu', array('action' => $currentActionId)) > 1;
+            if (
+                $currentAction
+                && (string) $currentAction->get('namespace') === $expectedNamespace
+                && !$sharedWithAnotherMenu
+            ) {
                 $action = $currentAction;
             }
         }

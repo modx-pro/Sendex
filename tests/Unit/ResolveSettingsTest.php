@@ -63,6 +63,83 @@ class ResolveSettingsTest extends TestCase
         $this->assertSame(0, $setting->saves);
     }
 
+    public function testDeliberateZeroKeptWhenAdoptionAlreadyMaterialized()
+    {
+        // Once the marker is set, a deliberately disabled rate limit (0)
+        // must survive every later upgrade instead of being re-flipped (#276).
+        $setting = $this->addSetting('0');
+        $marker = $this->addMarker('1');
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $this->assertSame('0', $setting->get('value'));
+        $this->assertSame(0, $setting->saves);
+        $this->assertSame(0, $marker->saves);
+    }
+
+    public function testFreshDefaultMarksAdoptionMaterialized()
+    {
+        $setting = $this->addSetting('60');
+        $marker = $this->addMarker('0');
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $this->assertSame('60', $setting->get('value'));
+        $this->assertSame(0, $setting->saves);
+        $this->assertSame('1', $marker->get('value'));
+        $this->assertSame(1, $marker->saves);
+    }
+
+    public function testAdoptionRefreshesSystemSettingsCache()
+    {
+        $this->addSetting('0');
+        $this->addMarker('0');
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $this->assertContains(
+            array('system_settings' => array()),
+            $this->modx->cacheManager->refreshes,
+            'Adoption writes the DB directly and must refresh cached settings (#276)'
+        );
+    }
+
+    public function testAdoptionIsOneTimeAcrossSequentialUpgrades()
+    {
+        // Full lifecycle: legacy 0 -> adopt 60 + mark; admin then deliberately
+        // disables (0); the next upgrade must keep the deliberate 0 (#276).
+        $setting = $this->addSetting('0');
+        $marker = $this->addMarker('0');
+
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+        $this->assertSame('60', $setting->get('value'));
+        $this->assertSame('1', $marker->get('value'));
+
+        $setting->set('value', '0');
+        $this->assertTrue($this->runResolver(xPDOTransport::ACTION_UPGRADE));
+
+        $this->assertSame('0', $setting->get('value'));
+    }
+
+    /**
+     * @param string $value
+     * @return ResolvePolicyRecord
+     */
+    private function addMarker($value)
+    {
+        $marker = new ResolvePolicyRecord(array(
+            'id' => 2,
+            'key' => 'sendex_confirm_rate_limit_adopted',
+            'value' => $value,
+        ));
+        if (!isset($this->modx->objects['modSystemSetting'])) {
+            $this->modx->objects['modSystemSetting'] = array();
+        }
+        $this->modx->objects['modSystemSetting'][] = $marker;
+
+        return $marker;
+    }
+
     /**
      * @param string $value
      * @return ResolvePolicyRecord

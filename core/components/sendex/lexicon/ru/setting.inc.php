@@ -13,6 +13,9 @@ $_lang['setting_sendex_confirm_email_desc'] = 'Если включено, гос
 $_lang['setting_sendex_confirm_rate_limit'] = 'Лимит confirm-писем (секунды)';
 $_lang['setting_sendex_confirm_rate_limit_desc'] = 'Не более одного confirm-письма на адрес и рассылку за окно, '
     . 'плюс лимит по IP. 0 отключает ограничение.';
+$_lang['setting_sendex_confirm_rate_limit_adopted'] = 'Флаг применения дефолта лимита confirm-писем (внутренняя)';
+$_lang['setting_sendex_confirm_rate_limit_adopted_desc'] = 'Внутренний маркер, выставляемый резолвером настроек после применения дефолта 60 секунд; '
+    . 'не даёт повторно включить намеренно отключённый лимит (0) на следующих апгрейдах. Не редактируйте вручную.';
 $_lang['setting_sendex_csrf_protect'] = 'Включить CSRF-защиту на фронтенде';
 $_lang['setting_sendex_csrf_protect_desc'] = 'Добавляет CSRF-токен в формы подписки/отписки и проверяет его в snippet/AJAX. '
     . 'Включена по умолчанию; кастомные чанки форм должны содержать скрытое поле sendex_csrf.';

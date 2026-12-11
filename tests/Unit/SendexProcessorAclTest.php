@@ -295,7 +295,9 @@ class SendexProcessorAclTest extends TestCase
         $source = file_get_contents(dirname(__DIR__, 2) . '/_build/build.config.php');
 
         $this->assertStringContainsString("define('BUILD_POLICY_UPDATE', false);", $source);
-        $this->assertStringContainsString("define('BUILD_POLICY_TEMPLATE_UPDATE', true);", $source);
+        // Install-only (#275): updating the template vehicle would reset a
+        // deliberately chosen template_group before the resolver runs.
+        $this->assertStringContainsString("define('BUILD_POLICY_TEMPLATE_UPDATE', false);", $source);
         $this->assertStringContainsString("define('BUILD_PERMISSION_UPDATE', true);", $source);
         $this->assertStringContainsString("'policy',", $source);
     }
