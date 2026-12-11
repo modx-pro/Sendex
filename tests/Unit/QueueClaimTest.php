@@ -336,6 +336,45 @@ class QueueClaimTest extends TestCase
         $this->assertGreaterThan(time(), strtotime((string) $row->get('expires_at')));
     }
 
+    public function testDeliverThrowingSendMailGoesThroughRetryPath()
+    {
+        $this->modx->options['sendex_queue_max_attempts'] = 5;
+        $queue = $this->queue(23, 'poison@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+
+        // A poison-pill row (throwing chunk/plugin/mailer) must become a mail
+        // error: backoff release applies, and max attempts is not bypassed (#267).
+        $result = sxQueueDeliver::send($queue, function () {
+            throw new RuntimeException('chunk exploded');
+        });
+
+        $this->assertIsString($result);
+        $this->assertStringContainsString('chunk exploded', $result);
+        $this->assertCount(1, $this->modx->queues);
+        $row = $this->modx->queues[0];
+        $this->assertNull($row->get('claimed_at'));
+        $this->assertNotEmpty($row->get('expires_at'));
+        $this->assertStringContainsString('chunk exploded', implode(' ', array_map(function ($log) {
+            return $log[1];
+        }, $this->modx->logs)));
+    }
+
+    public function testDeliverThrowingSendMailDropsWhenMaxAttemptsReached()
+    {
+        $this->modx->options['sendex_queue_max_attempts'] = 1;
+        $queue = $this->queue(24, 'poison-drop@example.com');
+        $queue->set('attempts', 0);
+        $this->modx->queues[] = $queue;
+
+        $result = sxQueueDeliver::send($queue, function () {
+            throw new RuntimeException('chunk exploded');
+        });
+
+        $this->assertIsString($result);
+        $this->assertCount(0, $this->modx->queues);
+    }
+
     public function testDeliverDropsLegacyDeleteRowWhenMaxAttemptsReached()
     {
         $this->modx->options['sendex_queue_max_attempts'] = 1;

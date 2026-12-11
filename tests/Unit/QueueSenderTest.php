@@ -55,6 +55,9 @@ class QueueSenderTest extends TestCase
         $this->assertSame(1, $stats['failed']);
         $this->assertSame('fail', $stats['firstError']);
         $this->assertSame(1, $calls);
+        // No limit set: exhaustion is still unproven after a stopOnError
+        // break, so remaining stays conservative (#266).
+        $this->assertSame(1, $stats['remaining']);
     }
 
     public function testFlushStopOnErrorOnFullBatchReportsMoreWork()
@@ -78,6 +81,78 @@ class QueueSenderTest extends TestCase
         $this->assertSame(1, $stats['failed']);
         // The loop stopped before the limit+1 probe row: a full batch may
         // still have claimable rows, so remaining must stay conservative (#262).
+        $this->assertSame(1, $stats['remaining']);
+    }
+
+    public function testFlushStopOnErrorEarlyReportsRemaining()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+        $this->addQueue(3);
+
+        $calls = 0;
+        $stats = sxQueueSender::flush($this->modx, array(
+            'stopOnError' => true,
+            'limit'       => 100,
+            'sendFn'      => function () use (&$calls) {
+                $calls++;
+
+                return 'SMTP down';
+            },
+        ));
+
+        $this->assertSame(1, $calls);
+        $this->assertSame(1, $stats['failed']);
+        // The first row already failed: exhaustion is unproven, so remaining
+        // must stay conservative even though the batch is far from full (#266).
+        $this->assertSame(1, $stats['remaining']);
+    }
+
+    public function testFlushThrowingSendFnCountsAsFailureAndContinues()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+
+        $calls = 0;
+        $stats = sxQueueSender::flush($this->modx, array(
+            'sendFn' => function () use (&$calls) {
+                $calls++;
+                if ($calls === 1) {
+                    throw new RuntimeException('template exploded');
+                }
+
+                return true;
+            },
+        ));
+
+        $this->assertSame(2, $calls);
+        $this->assertSame(1, $stats['sent']);
+        $this->assertSame(1, $stats['failed']);
+        $this->assertStringContainsString('template exploded', (string) $stats['firstError']);
+        // Exceptions are logged even without logErrors (unlike mail errors).
+        $this->assertStringContainsString('send exception: template exploded', implode(' ', array_map(function ($log) {
+            return $log[1];
+        }, $this->modx->logs)));
+    }
+
+    public function testFlushThrowingSendFnWithStopOnErrorReportsRemaining()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+
+        $calls = 0;
+        $stats = sxQueueSender::flush($this->modx, array(
+            'stopOnError' => true,
+            'limit'       => 100,
+            'sendFn'      => function () use (&$calls) {
+                $calls++;
+
+                throw new RuntimeException('mailer exploded');
+            },
+        ));
+
+        $this->assertSame(1, $calls);
+        $this->assertSame(1, $stats['failed']);
         $this->assertSame(1, $stats['remaining']);
     }
 
