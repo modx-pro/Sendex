@@ -105,6 +105,12 @@ class FakeModX extends modX
     /** @var bool */
     public $queueSaveFail = false;
 
+    /** @var string email_to whose save throws a duplicate-key error (#277) */
+    public $queueSaveDuplicateForEmail = '';
+
+    /** @var bool duplicate save fails silently (returns false, winner row appears) */
+    public $queueSaveDuplicateSilent = false;
+
     /** @var array<int,array> */
     public $storageRows = array();
 

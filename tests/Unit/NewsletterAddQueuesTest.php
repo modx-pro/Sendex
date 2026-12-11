@@ -68,6 +68,59 @@ class NewsletterAddQueuesTest extends TestCase
         $this->assertSame(1, $this->modx->getCollectionCalls['sxQueue']);
     }
 
+    public function testDuplicateKeyRaceSkipsRowWithoutRollingBackBatch()
+    {
+        foreach (array(1 => 'guest1@example.com', 2 => 'guest2@example.com', 3 => 'guest3@example.com') as $id => $email) {
+            $subscriber = new sxSubscriber($this->modx);
+            $subscriber->fromArray(array(
+                'id'            => $id,
+                'newsletter_id' => 10,
+                'user_id'       => 0,
+                'email'         => $email,
+            ));
+            $this->modx->subscribers[] = $subscriber;
+        }
+        // Simulate a concurrent addQueues winning the insert race for the
+        // middle row between preload and save (#277).
+        $this->modx->queueSaveDuplicateForEmail = 'guest2@example.com';
+
+        $this->assertSame(2, $this->newsletter->addQueues());
+        $emails = array();
+        foreach ($this->modx->queues as $queue) {
+            $emails[] = $queue->get('email_to');
+        }
+        $this->assertSame(array('guest1@example.com', 'guest3@example.com'), $emails);
+    }
+
+    public function testSilentDuplicateSaveSkipsRowWithoutRollingBackBatch()
+    {
+        foreach (array(1 => 'guest1@example.com', 2 => 'guest2@example.com', 3 => 'guest3@example.com') as $id => $email) {
+            $subscriber = new sxSubscriber($this->modx);
+            $subscriber->fromArray(array(
+                'id'            => $id,
+                'newsletter_id' => 10,
+                'user_id'       => 0,
+                'email'         => $email,
+            ));
+            $this->modx->subscribers[] = $subscriber;
+        }
+        // ERRMODE_SILENT shape: the duplicate save returns false and only
+        // the concurrent winner's row exists (#277 review).
+        $this->modx->queueSaveDuplicateForEmail = 'guest2@example.com';
+        $this->modx->queueSaveDuplicateSilent = true;
+
+        $this->assertSame(2, $this->newsletter->addQueues());
+        $emails = array();
+        foreach ($this->modx->queues as $queue) {
+            $emails[] = $queue->get('email_to');
+        }
+        $this->assertSame(
+            array('guest1@example.com', 'guest2@example.com', 'guest3@example.com'),
+            $emails,
+            'winner row plus the two remaining batch rows, batch not rolled back'
+        );
+    }
+
     public function testQueuesEmailForGuestSubscriber()
     {
         $subscriber = new sxSubscriber($this->modx);

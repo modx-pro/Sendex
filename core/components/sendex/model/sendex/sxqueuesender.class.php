@@ -13,6 +13,9 @@ require_once dirname(__FILE__) . '/sxobjectcache.class.php';
  */
 class sxQueueSender
 {
+    /** Default batch size when sendex_queue_limit is empty/non-positive (#278). */
+    const DEFAULT_QUEUE_LIMIT = 100;
+
     /**
      * Normalize flush stats for dispatch and processors (#179).
      *
@@ -27,6 +30,22 @@ class sxQueueSender
             'failed'    => (int) $stats['failed'],
             'remaining' => isset($stats['remaining']) ? (int) $stats['remaining'] : 0,
         );
+    }
+
+    /**
+     * Batch size from the sendex_queue_limit setting, floored to the
+     * default when the setting is empty/zero/negative (#278): a present
+     * but empty option must not turn bounded batches into one unbounded
+     * request (flush treats limit <= 0 as unlimited by design).
+     *
+     * @param object $xpdo modX / xPDO
+     * @return int
+     */
+    public static function queueLimit($xpdo)
+    {
+        $limit = (int) $xpdo->getOption('sendex_queue_limit', null, self::DEFAULT_QUEUE_LIMIT, true);
+
+        return $limit > 0 ? $limit : self::DEFAULT_QUEUE_LIMIT;
     }
 
     /**

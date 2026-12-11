@@ -23,7 +23,7 @@ class sxQueueSendAllProcessor extends sxSendexProcessor
 
         $stats = sxQueueSender::flush($this->modx, array(
             'stopOnError' => true,
-            'limit'       => (int) $this->modx->getOption('sendex_queue_limit', null, 100, true),
+            'limit'       => sxQueueSender::queueLimit($this->modx),
         ));
         $data = sxQueueSender::summary($stats);
 

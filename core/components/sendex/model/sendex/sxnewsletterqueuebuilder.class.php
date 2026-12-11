@@ -175,8 +175,22 @@ class sxNewsletterQueueBuilder
                 ));
                 // Duplicates were preloaded for the whole batch above.
                 $queue->skipDuplicateCheck = true;
-                if ($queue->save() && !$queue->isNew()) {
+                try {
+                    $saved = $queue->save();
+                } catch (Throwable $e) {
+                    // Concurrent addQueues won the preload/insert race: the unique
+                    // hash index rejected this row — "already queued", not batch failure (#277).
+                    if (!self::isDuplicateKeyError($e)) {
+                        throw $e;
+                    }
+                    $existing[$key] = true;
+                    continue;
+                }
+                if ($saved && !$queue->isNew()) {
                     $created++;
+                    $existing[$key] = true;
+                } elseif (!$saved && $this->rowAlreadyQueued($newsletterId, $subscriberId, $email)) {
+                    // Silent-mode duplicate: winner row exists — mark key, stop retries (#277).
                     $existing[$key] = true;
                 }
             }
@@ -184,7 +198,7 @@ class sxNewsletterQueueBuilder
             if ($transaction) {
                 $xpdo->commit();
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             if ($transaction) {
                 $xpdo->rollBack();
             }
@@ -192,6 +206,33 @@ class sxNewsletterQueueBuilder
         }
 
         return $created;
+    }
+
+    /** Unique-index duplicate (MySQL 1062 / SQLSTATE 23000), possibly wrapped by xPDO/PDO. */
+    protected static function isDuplicateKeyError($e)
+    {
+        for ($current = $e; $current; $current = $current->getPrevious()) {
+            // Both signals required: 23000 alone also covers unrelated integrity violations.
+            $isDuplicateCode = (string) $current->getCode() === '23000';
+            if ($isDuplicateCode && stripos($current->getMessage(), 'duplicate entry') !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Pending row covers this recipient? Silent save-failure path only (#277). */
+    protected function rowAlreadyQueued($newsletterId, $subscriberId, $email)
+    {
+        if ((int) $subscriberId > 0) {
+            $keys = $this->existingQueueKeys($newsletterId, array((int) $subscriberId), array());
+
+            return isset($keys['id:' . (int) $subscriberId]);
+        }
+        $keys = $this->existingQueueKeys($newsletterId, array(), array((string) $email));
+
+        return isset($keys['email:' . strtolower(trim((string) $email))]);
     }
 
     /**
