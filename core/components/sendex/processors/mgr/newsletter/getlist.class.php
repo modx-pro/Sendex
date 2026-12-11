@@ -14,6 +14,12 @@ class sxNewsletterGetListProcessor extends modObjectGetListProcessor
     public $defaultSortDirection = 'DESC';
     public $permission = 'sendex_view';
 
+    /** @var bool|null memoized per request (prepareRow runs per row, #283 review) */
+    private $canManage;
+
+    /** @var bool|null */
+    private $canSend;
+
     /**
      * @return bool
      */
@@ -49,49 +55,66 @@ class sxNewsletterGetListProcessor extends modObjectGetListProcessor
         $array = sxNewsletterListQuery::enrichRow($this->modx, $object->toArray());
         $array['actions'] = array();
 
-        // Update
-        $array['actions'][] = array(
-            'class'  => '',
-            'button' => true,
-            'menu'   => true,
-            'icon'   => 'edit',
-            'type'   => 'updateNewsletter',
-        );
-        // Disable
-        if (empty($array['active'])) {
+        // Row actions mirror the processor gates (#283): view-only managers
+        // no longer see edit/send/remove buttons that would only fail.
+        if ($this->canManage === null) {
+            $this->canManage = sxSendexAcl::allows($this->modx, sxSendexAcl::MANAGE, array('edit_document'));
+        }
+        if ($this->canSend === null) {
+            $this->canSend = sxSendexAcl::allows($this->modx, sxSendexAcl::SEND, array('edit_document'));
+        }
+        $canManage = $this->canManage;
+        $canSend = $this->canSend;
+
+        if ($canManage) {
+            // Update
             $array['actions'][] = array(
                 'class'  => '',
                 'button' => true,
                 'menu'   => true,
-                'icon'   => 'check-circle-o',
-                'type'   => 'enableNewsletter',
+                'icon'   => 'edit',
+                'type'   => 'updateNewsletter',
             );
-        } else {
-            // Enable
-            $array['actions'][] = array(
-                'class'  => '',
-                'button' => true,
-                'menu'   => true,
-                'icon'   => 'power-off',
-                'type'   => 'disableNewsletter',
-            );
+            // Disable
+            if (empty($array['active'])) {
+                $array['actions'][] = array(
+                    'class'  => '',
+                    'button' => true,
+                    'menu'   => true,
+                    'icon'   => 'check-circle-o',
+                    'type'   => 'enableNewsletter',
+                );
+            } else {
+                // Enable
+                $array['actions'][] = array(
+                    'class'  => '',
+                    'button' => true,
+                    'menu'   => true,
+                    'icon'   => 'power-off',
+                    'type'   => 'disableNewsletter',
+                );
+            }
         }
         // Send to all subscribers (#29)
-        $array['actions'][] = array(
-            'class'  => '',
-            'button' => true,
-            'menu'   => true,
-            'icon'   => 'send',
-            'type'   => 'sendNewsletter',
-        );
+        if ($canSend) {
+            $array['actions'][] = array(
+                'class'  => '',
+                'button' => true,
+                'menu'   => true,
+                'icon'   => 'send',
+                'type'   => 'sendNewsletter',
+            );
+        }
         // Remove
-        $array['actions'][] = array(
-            'class'  => '',
-            'button' => true,
-            'menu'   => true,
-            'icon'   => 'trash-o',
-            'type'   => 'removeNewsletter',
-        );
+        if ($canManage) {
+            $array['actions'][] = array(
+                'class'  => '',
+                'button' => true,
+                'menu'   => true,
+                'icon'   => 'trash-o',
+                'type'   => 'removeNewsletter',
+            );
+        }
 
         return $array;
     }

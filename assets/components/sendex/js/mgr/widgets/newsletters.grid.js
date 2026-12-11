@@ -322,6 +322,7 @@ Sendex.window.UpdateNewsletter = function(config) {
         ,buttons: [{
             text: '<i class="icon icon-send"></i> ' + _('sendex_btn_send_subscribers')
             ,cls: 'primary-button'
+            ,hidden: !(Sendex.config && Sendex.config.canSend)
             ,handler: this.sendToSubscribers
             ,scope: this
         },{
@@ -596,6 +597,9 @@ Ext.extend(Sendex.grid.NewsletterSubscribers,MODx.grid.Grid, Ext.apply({
             }
             me.exportSubscriberChunk(payload.last_id, chunks, filename, writable);
         }).catch(function() {
+            // Abort the swap stream so the chosen file is not left locked
+            // by an unclosed partial clone (#282).
+            me.abortSubscriberExport(writable);
             me.exportSubscribersFailed();
         });
     }

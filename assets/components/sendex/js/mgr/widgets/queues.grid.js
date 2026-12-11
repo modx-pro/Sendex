@@ -29,6 +29,7 @@ Sendex.grid.Queues = function(config) {
             {
                 xtype: 'sendex-combo-newsletter',
                 width: 300,
+                hidden: !(Sendex.config && Sendex.config.canManage),
                 listeners: {
                     select: {fn: this.confirmCreateQueues, scope: this}
                 }
@@ -38,12 +39,14 @@ Sendex.grid.Queues = function(config) {
             {
                 xtype: 'button',
                 text: '<i class="icon icon-trash-o"></i> ' + _('sendex_btn_remove_all'),
+                hidden: !(Sendex.config && Sendex.config.canManage),
                 handler: this.removeAll,
                 scope: this
             },
             {
                 xtype: 'button',
                 text: '<i class="icon icon-send"></i> ' + _('sendex_btn_send_all'),
+                hidden: !(Sendex.config && Sendex.config.canSend),
                 handler: this.sendAll,
                 scope: this
             }

@@ -97,6 +97,23 @@ class SubscriberCsvTest extends TestCase
         $this->assertSame("'\r=1+1", sxSubscriberCsv::neutralizeCsvCell("\r=1+1"));
         $this->assertSame("'-1+1", sxSubscriberCsv::neutralizeCsvCell('-1+1'));
         $this->assertSame('safe@example.com', sxSubscriberCsv::neutralizeCsvCell('safe@example.com'));
+    }
+
+    public function testEncodeNeutralizesFormulasBehindLeadingWhitespace(): void
+    {
+        // Importers trim leading whitespace before formula detection, so a
+        // space/LF/VT/FF prefix must not smuggle the formula through (#281).
+        $this->assertSame("' =1+1", sxSubscriberCsv::neutralizeCsvCell(' =1+1'));
+        $this->assertSame("'\n=1+1", sxSubscriberCsv::neutralizeCsvCell("\n=1+1"));
+        $this->assertSame("'\x0b=1+1", sxSubscriberCsv::neutralizeCsvCell("\x0b=1+1"));
+        $this->assertSame("'\x0c=1+1", sxSubscriberCsv::neutralizeCsvCell("\x0c=1+1"));
+        $this->assertSame("' @SUM(A1)", sxSubscriberCsv::neutralizeCsvCell(' @SUM(A1)'));
+        // A padded phone number is still a phone: Excel text cell (#281).
+        // The tab prefixes the trimmed value so trimming importers cannot
+        // re-expose the leading plus either.
+        $this->assertSame("\t+79001234567", sxSubscriberCsv::neutralizeCsvCell(' +79001234567'));
+        // Plain leading whitespace on safe values is left untouched.
+        $this->assertSame(' Ann', sxSubscriberCsv::neutralizeCsvCell(' Ann'));
 
         $csv = sxSubscriberCsv::encode(array(
             array('email' => '=1+1', 'name' => 'Ann'),

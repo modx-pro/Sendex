@@ -40,6 +40,16 @@ class Sendex
         );
         $connectorUrl = $assetsUrl . 'connector.php';
 
+        if (!class_exists('sxSendexAcl', false)) {
+            require_once dirname(__FILE__) . '/sxsendexacl.class.php';
+        }
+        // Mirror the processor gates in the mgr UI (#283): buttons the user
+        // cannot use are hidden instead of failing with a generic error.
+        // Server-side enforcement stays authoritative.
+        $canManage = sxSendexAcl::allows($this->modx, sxSendexAcl::MANAGE, array('edit_document'));
+        $canSend = sxSendexAcl::allows($this->modx, sxSendexAcl::SEND, array('edit_document'));
+        $canExport = sxSendexAcl::allows($this->modx, sxSendexAcl::EXPORT, array('edit_document'));
+
         $this->config = array_merge(array(
             'assetsUrl'        => $assetsUrl,
             'cssUrl'           => $assetsUrl . 'css/',
@@ -54,11 +64,14 @@ class Sendex
             'chunkSuffix'      => '.chunk.tpl',
             'snippetsPath'     => $corePath . 'elements/snippets/',
             'processorsPath'   => $corePath . 'processors/',
-            'hideExportButton' => (bool) $this->modx->getOption(
+            'hideExportButton' => ((bool) $this->modx->getOption(
                 'sendex_hide_export_button',
                 null,
                 false
-            ),
+            )) || !$canExport,
+            'canManage'        => $canManage,
+            'canSend'          => $canSend,
+            'canExport'        => $canExport,
         ), $config);
 
         $this->modx->addPackage('sendex', $this->config['modelPath']);
