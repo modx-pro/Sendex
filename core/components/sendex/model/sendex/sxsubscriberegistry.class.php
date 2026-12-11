@@ -200,7 +200,7 @@ class sxSubscribeRegistry
         }
 
         $ttl = self::remainingTtl($entry);
-        self::restore($xpdo, $key, $entry);
+        self::restoreEntry($xpdo, $key, $entry);
 
         return $ttl > 0;
     }
@@ -270,7 +270,13 @@ class sxSubscribeRegistry
             $owner = self::newClaimOwnerToken();
             $allowed = self::touchConfirmRateLimit($xpdo, $email, $window, $newsletterId, $owner);
             if ($allowed && $ip !== '') {
-                self::touchIpRateLimit($xpdo, $ip, $window, $newsletterId, $owner);
+                $allowed = self::touchIpRateLimit($xpdo, $ip, $window, $newsletterId, $owner);
+                if (!$allowed) {
+                    // Roll back the email window: a failed IP touch must not
+                    // burn the caller's window or leave a claim without its
+                    // IP half (#307).
+                    self::consume($xpdo, self::rateLimitKey($email, $newsletterId));
+                }
             }
             if ($allowed) {
                 self::$lastClaimToken = $owner;
@@ -335,6 +341,34 @@ class sxSubscribeRegistry
     }
 
     /**
+     * Re-store a consumed entry, retrying once on registry failure (#307):
+     * a single transient send() failure must not silently drop a live
+     * rate-limit window (or a successor's entry a foreign release read).
+     *
+     * @param object $xpdo
+     * @param string $key
+     * @param array $entry
+     * @return bool
+     */
+    public static function restoreEntry($xpdo, $key, array $entry)
+    {
+        if (self::restore($xpdo, $key, $entry)) {
+            return true;
+        }
+        if (self::restore($xpdo, $key, $entry)) {
+            return true;
+        }
+        if (is_object($xpdo) && method_exists($xpdo, 'log')) {
+            $xpdo->log(
+                modX::LOG_LEVEL_ERROR,
+                '[Sendex] Could not restore registry entry "' . $key . '"; the window/entry is lost.'
+            );
+        }
+
+        return false;
+    }
+
+    /**
      * Delete one window entry only if it belongs to the claiming owner.
      *
      * @param object $xpdo
@@ -355,7 +389,7 @@ class sxSubscribeRegistry
             // it cannot prove): put it back untouched. Only a matching pair
             // deletes — an empty-owner release never removes an owned entry,
             // e.g. when this request claimed with window=0 (#271 review).
-            self::restore($xpdo, $key, $entry);
+            self::restoreEntry($xpdo, $key, $entry);
 
             return;
         }
@@ -377,7 +411,7 @@ class sxSubscribeRegistry
             return false;
         }
         $ttl = self::remainingTtl($entry);
-        self::restore($xpdo, $key, $entry);
+        self::restoreEntry($xpdo, $key, $entry);
 
         return $ttl > 0;
     }

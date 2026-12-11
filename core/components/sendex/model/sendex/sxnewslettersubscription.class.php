@@ -134,7 +134,9 @@ class sxNewsletterSubscription
         }
 
         if ($result !== true) {
-            sxSubscribeRegistry::restore($xpdo, $hash, $entry);
+            // Keep the confirmation link usable on failure; restoreEntry
+            // retries once on transient registry failure (#307).
+            sxSubscribeRegistry::restoreEntry($xpdo, $hash, $entry);
         }
 
         return $result;

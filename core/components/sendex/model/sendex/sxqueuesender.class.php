@@ -270,7 +270,17 @@ class sxQueueSender
             'queue'   => $queue,
             'message' => $message,
         );
-        sxSendexEvent::invoke($xpdo, 'sxOnQueueSend', $afterParams);
+        try {
+            sxSendexEvent::invoke($xpdo, 'sxOnQueueSend', $afterParams);
+        } catch (Throwable $e) {
+            // The mail is already sent: a throwing post-send handler must not
+            // convert this delivery into a retryable failure (duplicate
+            // delivery on the next flush, #306).
+            $xpdo->log(
+                xPDO::LOG_LEVEL_ERROR,
+                '[Sendex] sxOnQueueSend handler failed after send: ' . $e->getMessage()
+            );
+        }
 
         return true;
     }

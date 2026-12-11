@@ -124,6 +124,11 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         // A failed confirmation send must not produce a distinct guest-facing
         // error (it would reveal the address was not subscribed yet): the
         // reason goes to the server log, guests get the uniform answer.
+        // A broken activation link must be treated as a failed send, not
+        // mailed out as success (#308).
+        $this->assertStringContainsString('could not build confirmation link', $source);
+        // guestSubscribe() never returns rate_limited: the branch was dead.
+        $this->assertStringNotContainsString("\$guestResult['status'] === 'rate_limited'", $source);
         $this->assertStringContainsString('confirmation email send failed for newsletter', $source);
         $this->assertStringContainsString('sendex_subscribe_err_email_send', $source);
     }
