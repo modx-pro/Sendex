@@ -3,6 +3,10 @@
 use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__, 2) . '/core/components/sendex/model/sendex/sxnewsletterlistquery.class.php';
+require_once __DIR__ . '/../Stubs/modObjectGetListProcessor.php';
+require_once __DIR__ . '/../Stubs/xPDOObject.php';
+require_once dirname(__DIR__, 2) . '/core/components/sendex/processors/mgr/newsletter/getlist.class.php';
+require_once dirname(__DIR__, 2) . '/core/components/sendex/processors/mgr/queue/getlist.class.php';
 
 class NewsletterGetListQueryTest extends TestCase
 {
@@ -114,6 +118,102 @@ class NewsletterGetListQueryTest extends TestCase
 
         $this->assertStringContainsString('sxSendexAcl::allows', $source);
         $this->assertStringContainsString("array('view_sendex', 'view_document')", $source);
+    }
+
+    public function testPrepareRowHidesManageAndSendActionsFromViewOnlyManager()
+    {
+        // Row actions mirror the processor gates (#283): a view-only manager
+        // must not see edit/send/remove buttons that would only fail.
+        $this->modx->permissions = array('sendex_view' => true);
+        $processor = new sxNewsletterGetListProcessor($this->modx, array());
+        $row = $processor->prepareRow($this->newsletterObject());
+
+        $this->assertSame(array(), $row['actions']);
+    }
+
+    public function testPrepareRowShowsAllActionsToPoweredManager()
+    {
+        $this->modx->permissions = array(
+            'sendex_view'   => true,
+            'sendex_manage' => true,
+            'sendex_send'   => true,
+            'sendex_export' => true,
+        );
+        $processor = new sxNewsletterGetListProcessor($this->modx, array());
+        $row = $processor->prepareRow($this->newsletterObject());
+
+        $types = array();
+        foreach ($row['actions'] as $action) {
+            $types[] = $action['type'];
+        }
+        $this->assertSame(
+            array('updateNewsletter', 'disableNewsletter', 'sendNewsletter', 'removeNewsletter'),
+            $types
+        );
+    }
+
+    public function testQueuePrepareRowHidesSendAndRemoveFromViewOnlyManager()
+    {
+        $this->modx->permissions = array('sendex_view' => true);
+        $processor = new sxQueueGetListProcessor($this->modx, array());
+        $row = $processor->prepareRow($this->queueObject());
+
+        $this->assertSame(array(), $row['actions']);
+    }
+
+    public function testQueuePrepareRowShowsSendAndRemoveToPoweredManager()
+    {
+        $this->modx->permissions = array(
+            'sendex_view'   => true,
+            'sendex_manage' => true,
+            'sendex_send'   => true,
+        );
+        $processor = new sxQueueGetListProcessor($this->modx, array());
+        $row = $processor->prepareRow($this->queueObject());
+
+        $types = array();
+        foreach ($row['actions'] as $action) {
+            $types[] = $action['type'];
+        }
+        $this->assertSame(array('sendQueue', 'removeQueue'), $types);
+    }
+
+    /**
+     * @return xPDOObject
+     */
+    private function queueObject()
+    {
+        return new class extends xPDOObject {
+            /**
+             * @return array
+             */
+            public function toArray()
+            {
+                return array('id' => 9, 'newsletter_id' => 5);
+            }
+        };
+    }
+
+    /**
+     * @return xPDOObject
+     */
+    private function newsletterObject()
+    {
+        // prepareRow() type-hints xPDOObject and only calls toArray().
+        return new class extends xPDOObject {
+            /**
+             * @return array
+             */
+            public function toArray()
+            {
+                return array(
+                    'id'       => 5,
+                    'name'     => 'Weekly',
+                    'template' => 2,
+                    'active'   => 1,
+                );
+            }
+        };
     }
 
     /**

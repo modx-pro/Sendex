@@ -46,6 +46,35 @@ class SendexSendEmailTest extends TestCase
         $this->assertTrue($result);
     }
 
+    public function testConfigMirrorsAclForMgrButtons()
+    {
+        // View-only manager: no export/send/manage affordances (#283). The
+        // processors still enforce server-side; this only hides dead buttons.
+        $this->modx->permissions = array('sendex_view' => true);
+        $sendex = new Sendex($this->modx);
+
+        $this->assertTrue($sendex->config['hideExportButton']);
+        $this->assertFalse($sendex->config['canSend']);
+        $this->assertFalse($sendex->config['canManage']);
+        $this->assertFalse($sendex->config['canExport']);
+    }
+
+    public function testConfigExposesFullAclToPoweredManagers()
+    {
+        $this->modx->permissions = array(
+            'sendex_view'   => true,
+            'sendex_manage' => true,
+            'sendex_send'   => true,
+            'sendex_export' => true,
+        );
+        $sendex = new Sendex($this->modx);
+
+        $this->assertFalse($sendex->config['hideExportButton']);
+        $this->assertTrue($sendex->config['canSend']);
+        $this->assertTrue($sendex->config['canManage']);
+        $this->assertTrue($sendex->config['canExport']);
+    }
+
     public function testSendEmailReturnsMailerErrorOnFailure()
     {
         /** @var FakeMail $mail */

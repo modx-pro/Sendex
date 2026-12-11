@@ -15,6 +15,12 @@ class sxQueueGetListProcessor extends modObjectGetListProcessor
     public $defaultSortDirection = 'DESC';
     public $permission = 'sendex_view';
 
+    /** @var bool|null memoized per request (prepareRow runs per row, #283) */
+    private $canManage;
+
+    /** @var bool|null */
+    private $canSend;
+
     /**
      * @return bool
      */
@@ -63,23 +69,36 @@ class sxQueueGetListProcessor extends modObjectGetListProcessor
         $array = $object->toArray();
         $array['actions'] = array();
 
-        // Send
-        $array['actions'][] = array(
-            'class'  => '',
-            'button' => true,
-            'menu'   => true,
-            'icon'   => 'send',
-            'type'   => 'sendQueue',
-        );
+        // Row actions mirror the processor gates (#283): view-only managers
+        // no longer see send/remove buttons that would only fail.
+        if ($this->canSend === null) {
+            $this->canSend = sxSendexAcl::allows($this->modx, sxSendexAcl::SEND, array('edit_document'));
+        }
+        if ($this->canManage === null) {
+            $this->canManage = sxSendexAcl::allows($this->modx, sxSendexAcl::MANAGE, array('edit_document'));
+        }
 
-        // Remove
-        $array['actions'][] = array(
-            'class'  => '',
-            'button' => true,
-            'menu'   => true,
-            'icon'   => 'trash-o',
-            'type'   => 'removeQueue',
-        );
+        if ($this->canSend) {
+            // Send
+            $array['actions'][] = array(
+                'class'  => '',
+                'button' => true,
+                'menu'   => true,
+                'icon'   => 'send',
+                'type'   => 'sendQueue',
+            );
+        }
+
+        if ($this->canManage) {
+            // Remove
+            $array['actions'][] = array(
+                'class'  => '',
+                'button' => true,
+                'menu'   => true,
+                'icon'   => 'trash-o',
+                'type'   => 'removeQueue',
+            );
+        }
 
         return $array;
     }

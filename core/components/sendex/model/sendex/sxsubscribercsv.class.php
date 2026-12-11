@@ -136,10 +136,14 @@ class sxSubscriberCsv
         if ($value === '') {
             return $value;
         }
-        if (preg_match('/^\+[\d\s()-]+$/', $value) === 1) {
-            return "\t" . $value;
+        // Spreadsheet importers trim leading whitespace before formula
+        // detection, so leading space/LF/VT/FF must not smuggle a formula
+        // past the checks below (#281).
+        $trimmed = ltrim($value, " \t\r\n\v\f");
+        if (preg_match('/^\+[\d\s()-]+$/', $trimmed) === 1) {
+            return "\t" . $trimmed;
         }
-        if (preg_match('/^[=+\-@\t\r]/', $value) === 1) {
+        if (preg_match('/^[=+@-]/', $trimmed) === 1) {
             return "'" . $value;
         }
 
