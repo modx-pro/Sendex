@@ -137,14 +137,29 @@ class CiHardeningContractTest extends TestCase
         );
     }
 
-    public function testReleaseWorkflowHasContentsWriteAndActionsReadPermissions()
+    public function testReleaseWorkflowGrantsPermissionsPerJob()
     {
         $release = $this->read('.github/workflows/release.yml');
 
-        $this->assertMatchesRegularExpression(
-            '/^permissions:\n  contents: write\n  actions: read$/m',
+        // No workflow-level write token anymore: the gate must not carry a
+        // persisted write credential, only the publishing job may write (#286).
+        $this->assertStringNotContainsString(
+            "permissions:\n  contents: write\n  actions: read",
             $release
         );
+
+        $gatePos = strpos($release, 'ci-gate:');
+        $buildPos = strpos($release, 'build-release:');
+        $this->assertNotFalse($gatePos, 'release must define the CI gate job');
+        $this->assertNotFalse($buildPos, 'release must still build the transport');
+        $this->assertLessThan($buildPos, $gatePos);
+
+        $gate = substr($release, $gatePos, $buildPos - $gatePos);
+        $build = substr($release, $buildPos);
+        $this->assertMatchesRegularExpression('/permissions:\s*\n\s+contents: read\s*\n\s+actions: read/', $gate);
+        $this->assertMatchesRegularExpression('/permissions:\s*\n\s+contents: write\s*\n/', $build);
+        $this->assertStringNotContainsString('contents: write', $gate);
+        $this->assertStringNotContainsString('actions:', $build);
     }
 
     public function testReleaseWorkflowRequiresGreenCiForTheTagCommit()
@@ -158,12 +173,48 @@ class CiHardeningContractTest extends TestCase
         );
         $this->assertStringContainsString('refusing to release', $release);
         $this->assertStringContainsString('needs: ci-gate', $release);
+        // The gate polls until a run for this commit completed successfully
+        // instead of racing the latest run (#269): a tag pushed right after
+        // the triggering push finds CI in_progress, and an in-progress
+        // re-run must not shadow an earlier success for the same SHA.
+        $this->assertStringContainsString('seq 1 30', $release);
+        $this->assertStringContainsString('sleep 60', $release);
+        // Pin the exact success selection: counting anything but completed
+        // runs with conclusion "success" must break this test (#269).
+        $this->assertStringContainsString('.conclusion == "success"', $release);
+        $this->assertStringContainsString('[ "$successes" -eq 0 ]', $release);
+        $this->assertStringContainsString('has no successful php.yml run', $release);
+        // The diagnostic carries status, not just conclusion, so an
+        // unfinished run is distinguishable from a failed one.
+        $this->assertStringContainsString('status=${status}', $release);
 
         $gate = strpos($release, 'ci-gate:');
         $build = strpos($release, 'build-release:');
         $this->assertNotFalse($gate, 'release must define the CI gate job');
         $this->assertNotFalse($build, 'release must still build the transport');
         $this->assertLessThan($build, $gate);
+    }
+
+    public function testReleaseWorkflowRechecksAnalysisBeforeBuilding()
+    {
+        $release = $this->read('.github/workflows/release.yml');
+
+        // Defense in depth (#286): the publishing job re-runs the ceiling
+        // check, PHPStan and ESLint itself, so weakening ci-gate cannot
+        // drop the release back to floor-only checks.
+        $modx = strpos($release, 'name: Install MODX');
+        $this->assertNotFalse($modx);
+        foreach (
+            array(
+            'run: composer phpcs:php8',
+            'vendor/bin/phpstan analyse',
+            'npm run lint:js',
+            ) as $step
+        ) {
+            $pos = strpos($release, $step);
+            $this->assertNotFalse($pos, "release must run {$step}");
+            $this->assertLessThan($modx, $pos, "{$step} must run before MODX is unpacked");
+        }
     }
 
     public function testReleaseNotesExtractionDoesNotDependOnAwkRegexQuoting()
