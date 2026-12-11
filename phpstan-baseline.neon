@@ -85,18 +85,6 @@ parameters:
 			path: core/components/sendex/model/sendex/sxnewsletterqueuebuilder.class.php
 
 		-
-			message: '#^Call to an undefined method FakeModX\:\:commit\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: core/components/sendex/model/sendex/sxnewsletterqueuebuilder.class.php
-
-		-
-			message: '#^Call to an undefined method FakeModX\:\:rollBack\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: core/components/sendex/model/sendex/sxnewsletterqueuebuilder.class.php
-
-		-
 			message: '#^Call to an undefined method sxQueue\:\:isNew\(\)\.$#'
 			identifier: method.notFound
 			count: 1

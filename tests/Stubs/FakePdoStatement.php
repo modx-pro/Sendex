@@ -136,6 +136,13 @@ class FakePdoStatement
             return true;
         }
 
+        if (stripos($this->sql, 'UPDATE ') === 0) {
+            // Fail loudly on unrecognized claim/release shapes instead of
+            // falling through to the generic bulk-insert path, which would
+            // silently mis-simulate the statement (#284).
+            throw new RuntimeException('FakePdoStatement: unrecognized UPDATE shape: ' . $this->sql);
+        }
+
         $rowCount = (int) (count($values) / 4);
         $this->affectedRows = $rowCount;
         for ($i = 0; $i < $rowCount; $i++) {
@@ -319,7 +326,13 @@ class FakePdoStatement
                 $queue->set('claimed_by', $token);
             }
             $queue->set('attempts', ((int) $queue->get('attempts')) + 1);
-            $queue->set('expires_at', date('Y-m-d H:i:s', time() + 900));
+            // Derive the lease TTL from the production SQL instead of
+            // duplicating the constant here (#284).
+            if (!preg_match('/INTERVAL (\d+) SECOND/', $this->sql, $matches)) {
+                throw new RuntimeException('FakePdoStatement: claim SQL without INTERVAL TTL: ' . $this->sql);
+            }
+            $ttl = (int) $matches[1];
+            $queue->set('expires_at', date('Y-m-d H:i:s', time() + $ttl));
             $this->syncStorageRow($queue);
 
             return 1;

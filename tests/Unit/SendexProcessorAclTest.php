@@ -110,6 +110,7 @@ class SendexProcessorAclTest extends TestCase
             'queue/send_all.class.php',
             'newsletter/subscriber/create.class.php',
             'newsletter/subscriber/remove.class.php',
+            'newsletter/subscriber/add_group.class.php',
         );
 
         foreach ($files as $file) {

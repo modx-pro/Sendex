@@ -140,9 +140,13 @@ class SubscriberCsvTest extends TestCase
             . '/core/components/sendex/processors/mgr/newsletter/subscriber/export.class.php';
 
         $modx = new FakeModX();
+        // Seeded out of order with a foreign-newsletter row: FakeQuery now
+        // evaluates where/sortby like the DB (#284), so the processor must
+        // filter by newsletter, sort by id and page by keyset cursor.
         $modx->queryRows = array(
-            array('email' => 'a@example.com', '_cursor_id' => 1),
-            array('email' => 'b@example.com', '_cursor_id' => 2),
+            array('id' => 2, 'newsletter_id' => 5, 'email' => 'b@example.com', '_cursor_id' => 2),
+            array('id' => 99, 'newsletter_id' => 6, 'email' => 'x@example.com', '_cursor_id' => 99),
+            array('id' => 1, 'newsletter_id' => 5, 'email' => 'a@example.com', '_cursor_id' => 1),
         );
 
         $processor = new sxSubscribersExportProcessor($modx, array(
@@ -159,7 +163,7 @@ class SubscriberCsvTest extends TestCase
         $this->assertFalse($response['object']['done']);
 
         $modx->queryRows = array(
-            array('email' => 'c@example.com', '_cursor_id' => 3),
+            array('id' => 3, 'newsletter_id' => 5, 'email' => 'c@example.com', '_cursor_id' => 3),
         );
         $processor = new sxSubscribersExportProcessor($modx, array(
             'newsletter_id' => 5,
@@ -173,6 +177,7 @@ class SubscriberCsvTest extends TestCase
 
         // The second request pages by id, not by a shifting OFFSET.
         $this->assertSame(2, $modx->lastQuery->where['sxSubscriber.id:>']);
+        $this->assertSame(5, $modx->lastQuery->where['sxSubscriber.newsletter_id']);
         $this->assertSame(0, $modx->lastQuery->offset);
     }
 
