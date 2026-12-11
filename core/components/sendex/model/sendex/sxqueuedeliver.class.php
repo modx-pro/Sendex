@@ -39,7 +39,7 @@ class sxQueueDeliver
         }
         if ($result === true) {
             if ($claimStrategy === 'lease') {
-                self::dropQueueRow($queue, $xpdo, $claimToken);
+                self::dropClaimedRow($queue, $xpdo, $claimToken);
             }
             return true;
         }
@@ -47,7 +47,7 @@ class sxQueueDeliver
         // Plugin skip or soft abort: consume queue row, no retry.
         if ($result === false) {
             if ($claimStrategy === 'lease') {
-                self::dropQueueRow($queue, $xpdo, $claimToken);
+                self::dropClaimedRow($queue, $xpdo, $claimToken);
             }
             return false;
         }
@@ -97,6 +97,30 @@ class sxQueueDeliver
         }
 
         return $result;
+    }
+
+    /**
+     * Drop a claimed row without letting a drop failure escape as a send
+     * failure: at the success/skip callsites the outcome is already decided,
+     * so the caller must not retry the row as failed (#306).
+     *
+     * @param object $queue
+     * @param object|null $xpdo
+     * @param string $claimToken
+     * @return void
+     */
+    private static function dropClaimedRow($queue, $xpdo, $claimToken)
+    {
+        try {
+            self::dropQueueRow($queue, $xpdo, $claimToken);
+        } catch (Throwable $e) {
+            if (is_object($xpdo) && method_exists($xpdo, 'log')) {
+                $xpdo->log(
+                    defined('xPDO::LOG_LEVEL_ERROR') ? constant('xPDO::LOG_LEVEL_ERROR') : 3,
+                    '[Sendex] Could not drop sent queue row ' . (int) $queue->get('id') . ': ' . $e->getMessage()
+                );
+            }
+        }
     }
 
     /**
@@ -449,7 +473,7 @@ class sxQueueDeliver
 
         if ($maxAttempts > 0 && $attempts >= $maxAttempts) {
             self::logMaxAttempts($xpdo, $queue, $attempts, $maxAttempts);
-            self::dropQueueRow($queue, $xpdo, $claimToken);
+            self::dropClaimedRow($queue, $xpdo, $claimToken);
 
             return 'dropped';
         }

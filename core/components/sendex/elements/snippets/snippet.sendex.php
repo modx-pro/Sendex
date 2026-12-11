@@ -218,9 +218,6 @@ if ($handlesRequest) {
                             $releasePreClaim();
                             $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_wrong');
                             $placeholders['error'] = 1;
-                        } elseif ($guestResult['status'] === 'rate_limited') {
-                            $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_rate_limited');
-                            $placeholders['error'] = 1;
                         } elseif ($guestResult['status'] === 'subscribed') {
                             $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_confirmed');
                             $params['sx_confirmed'] = 1;
@@ -259,17 +256,29 @@ if ($handlesRequest) {
                                         $params,
                                         'full'
                                     );
-                                    $placeholders['email_body'] = $modx->getChunk($tplActivate, $placeholders);
-                                    $response = $Sendex->sendEmail($email, $placeholders);
+                                    if ($placeholders['link'] === false || $placeholders['link'] === '') {
+                                        // A broken activation link must not be mailed
+                                        // out as success (#308).
+                                        $response = 'could not build confirmation link';
+                                    } else {
+                                        $placeholders['email_body'] = $modx->getChunk($tplActivate, $placeholders);
+                                        $response = $Sendex->sendEmail($email, $placeholders);
+                                    }
                                 } catch (Throwable $e) {
                                     $response = $e->getMessage();
                                 }
                                 if ($response !== true) {
                                     // The hash was minted for this send only: consume
                                     // it so a failed attempt leaves nothing usable
-                                    // behind, and release only our own claim (#271).
+                                    // behind. Anonymous failures keep the claim (#310);
+                                    // authenticated ones release it for immediate retry.
                                     sxSubscribeRegistry::consume($modx, $guestResult['hash']);
-                                    sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId, $clientIp, $claimOwner);
+                                    if ($isAuthenticated) {
+                                        sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId, $clientIp, $claimOwner);
+                                    }
+                                    // Anonymous failures keep the claim (#310): releasing
+                                    // it made a second probe distinguishable (new address
+                                    // re-claims fine, already-subscribed hits the limit).
                                     $modx->log(
                                         MODX_LOG_LEVEL_ERROR,
                                         '[Sendex] confirmation email send failed for newsletter '
@@ -283,7 +292,8 @@ if ($handlesRequest) {
                                         // Uniform guest answer (#273): a distinct SMTP-error
                                         // here would reveal that the address was NOT
                                         // subscribed yet. The failure is in the server
-                                        // log above; the window was released for retry.
+                                        // log above; the claim intentionally stays in
+                                        // force until the window expires (#310).
                                         $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_subscribed');
                                         $params['sx_subscribed'] = 1;
                                     }

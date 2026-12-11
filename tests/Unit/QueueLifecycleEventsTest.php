@@ -87,6 +87,37 @@ class QueueLifecycleEventsTest extends TestCase
         $this->assertContains('sxOnQueueSend', $names);
     }
 
+    public function testPostSendPluginExceptionDoesNotFailDelivery()
+    {
+        // A throwing sxOnQueueSend handler runs after the mail went out:
+        // it must be logged, not converted into a retryable failure that
+        // delivers the letter again on the next flush (#306).
+        $queue = $this->queueRow(8);
+        $queue->set('email_body', 'body');
+        $this->modx->queues[] = $queue;
+        $this->modx->invokeMutators['sxOnQueueSend'] = function (array &$params) {
+            throw new RuntimeException('post-send boom');
+        };
+        $mail = new FakeMail();
+        $this->modx->services['mail'] = $mail;
+
+        $result = sxQueueSender::sendOne($queue);
+
+        $this->assertTrue($result);
+        $this->assertCount(0, $this->modx->queues, 'sent row must be dropped, not requeued');
+        $messages = array_map(function ($log) {
+            return $log[1];
+        }, $this->modx->logs);
+        $found = false;
+        foreach ($messages as $message) {
+            if (strpos($message, 'sxOnQueueSend handler failed after send: post-send boom') !== false) {
+                $found = true;
+                break;
+            }
+        }
+        $this->assertTrue($found, 'post-send handler failure must be logged');
+    }
+
     public function testQueueSendFailedFiresOnMailError()
     {
         $queue = $this->queueRow(7);

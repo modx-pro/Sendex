@@ -36,6 +36,18 @@ class FakeRegister
         if (!empty($this->modx->failRegisterSend)) {
             return false;
         }
+        if (!empty($this->modx->failNextRegisterSends)) {
+            $this->modx->failNextRegisterSends--;
+
+            return false;
+        }
+        if (!empty($this->modx->failRegisterSendForKey)) {
+            foreach (array_keys($payload) as $key) {
+                if (strpos((string) $key, (string) $this->modx->failRegisterSendForKey) !== false) {
+                    return false;
+                }
+            }
+        }
 
         $this->modx->lastRegisterTtl = isset($options['ttl']) ? (int) $options['ttl'] : null;
         foreach ($payload as $hash => $entry) {

@@ -146,6 +146,36 @@ class SubscribeRegistryTest extends TestCase
         $this->assertFalse(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
     }
 
+    public function testClaimRollsBackEmailWindowWhenIpTouchFails(): void
+    {
+        // Registry send fails only for the IP entry: the claim must deny
+        // without leaving the email window burned (#307).
+        $this->modx->failRegisterSendForKey = 'ip:';
+
+        $this->assertFalse(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 0, '203.0.113.5')
+        );
+
+        $this->modx->failRegisterSendForKey = '';
+        $this->assertTrue(
+            sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60),
+            'email window must have been rolled back, not left claimed by the failed attempt'
+        );
+    }
+
+    public function testRateLimitRestoreRetriesOnceOnTransientFailure(): void
+    {
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60));
+
+        // The consume/restore inside the check hits one transient failure.
+        $this->modx->failNextRegisterSends = 1;
+        $this->assertTrue(sxSubscribeRegistry::isConfirmRateLimited($this->modx, 'a@example.com', 60));
+        $this->assertTrue(
+            sxSubscribeRegistry::isConfirmRateLimited($this->modx, 'a@example.com', 60),
+            'window entry must survive a single transient restore failure'
+        );
+    }
+
     public function testConfirmRateLimitIsPerNewsletter(): void
     {
         $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit($this->modx, 'a@example.com', 60, 1));

@@ -35,6 +35,12 @@ class FakeModX extends modX
     /** @var bool make FakeRegister::send() fail without storing (#272) */
     public $failRegisterSend = false;
 
+    /** @var string fail send() only for entry keys containing this substring (#307) */
+    public $failRegisterSendForKey = '';
+
+    /** @var int number of next send() calls that fail, then succeed (#307) */
+    public $failNextRegisterSends = 0;
+
     /** @var string|null modX property from config.inc.php, not a system setting */
     public $site_id = null;
 
