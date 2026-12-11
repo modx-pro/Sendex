@@ -47,7 +47,18 @@ $corePath = $modx->getOption('sendex_core_path', null, $modx->getOption('core_pa
 require_once $corePath . 'bootstrap.php';
 sendexBootstrap($modx);
 
-sxQueueSender::flush($modx, array(
-    'limit'     => $modx->getOption('sendex_queue_limit', null, 100, true),
-    'logErrors' => true,
-));
+try {
+    sxQueueSender::flush($modx, array(
+        'limit'     => $modx->getOption('sendex_queue_limit', null, 100, true),
+        'logErrors' => true,
+    ));
+} catch (Throwable $e) {
+    // Per-row failures are converted inside the sender (#267); anything that
+    // still escapes is a flush-level failure and must be visible, not a bare
+    // stack trace from cron.
+    fwrite(STDERR, "Sendex cron: flush failed: " . $e->getMessage() . "\n");
+    if (method_exists($modx, 'log')) {
+        $modx->log(modX::LOG_LEVEL_ERROR, '[Sendex] cron flush failed: ' . $e->getMessage());
+    }
+    exit(1);
+}

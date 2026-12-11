@@ -103,7 +103,24 @@ class sxQueueSender
                     break;
                 }
                 $processed++;
-                $result = call_user_func($sendFn, $queue);
+                try {
+                    $result = call_user_func($sendFn, $queue);
+                } catch (Throwable $e) {
+                    // Last line of defence for custom sendFn/claim failures:
+                    // one throwing row counts as a mail error and must not
+                    // abort the remaining batch (#267). The default path is
+                    // already converted inside sxQueueDeliver::send so the
+                    // row goes through backoff/drop there. Exceptions are
+                    // unexpected, unlike mail errors gated by logErrors, so
+                    // they are always logged.
+                    $result = 'send exception: ' . $e->getMessage();
+                    if (method_exists($xpdo, 'log')) {
+                        $xpdo->log(
+                            self::logLevelError(),
+                            '[Sendex] queue id ' . $queue->get('id') . ': ' . $result
+                        );
+                    }
+                }
                 if ($result === true) {
                     $stats['sent']++;
                     continue;
@@ -138,11 +155,12 @@ class sxQueueSender
                 }
 
                 if ($stopOnError) {
-                    // Stopped before the limit+1 probe row: a full batch may
-                    // still have more work, so do not report remaining = 0 (#262).
-                    if ($limit > 0 && $processed >= $limit) {
-                        $hasMore = true;
-                    }
+                    // Stopped before the limit+1 probe row, so iterator
+                    // exhaustion is unproven: more claimable rows may exist
+                    // even after a single processed row. Report conservative
+                    // remaining (#266); if the queue is actually empty, the
+                    // next batch costs one extra empty request and reports 0.
+                    $hasMore = true;
                     break;
                 }
             }

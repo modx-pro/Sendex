@@ -28,7 +28,15 @@ class sxQueueDeliver
         $claimToken = sxQueueClaim::lastClaimToken();
         $snapshot = self::queueSnapshot($queue);
 
-        $result = call_user_func($sendMail, $queue);
+        // A throwing template chunk, plugin or mailer must not abort the whole
+        // flush: convert it to the mail-error path so the claimed row still
+        // goes through backoff/drop by max attempts instead of cycling every
+        // lease interval as a poison pill (#267).
+        try {
+            $result = call_user_func($sendMail, $queue);
+        } catch (Throwable $e) {
+            $result = 'send exception: ' . $e->getMessage();
+        }
         if ($result === true) {
             if ($claimStrategy === 'lease') {
                 self::dropQueueRow($queue, $xpdo, $claimToken);
