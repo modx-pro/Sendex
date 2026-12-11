@@ -5,19 +5,20 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
-  actions: read
-
 jobs:
   ci-gate:
     runs-on: ubuntu-latest
+    # Least privilege per job (#286): the gate only reads runs and the tree.
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v5
 
-      # A tag can point at a commit whose CI never ran or failed. Query the
-      # latest CI workflow run for the tagged commit and refuse to publish
-      # unless it completed successfully (#245).
+      # A tag can point at a commit whose CI never ran or failed. Poll the
+      # latest CI workflow run for the tagged commit until it completes
+      # (a tag pushed right after the triggering push must not race the
+      # run, #269), then refuse to publish unless it succeeded (#245).
       - name: Require green CI for the tag commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -26,16 +27,41 @@ jobs:
           set -euo pipefail
           # HEAD is the tagged commit (annotated tags are peeled by checkout).
           sha="$(git rev-parse HEAD)"
-          conclusion="$(gh api "repos/${REPO}/actions/runs?head_sha=${sha}&per_page=100" \
-            --jq '[.workflow_runs[] | select(.path == ".github/workflows/php.yml")] | sort_by(.created_at) | last | .conclusion // "missing"')"
-          if [ "$conclusion" != "success" ]; then
-            echo "ERROR: CI for ${sha} is ${conclusion}; refusing to release." >&2
+          successes=0
+          status="missing"
+          conclusion=""
+          # Poll until a php.yml run for this commit has completed
+          # successfully. An in-progress re-run must not shadow an earlier
+          # success for the same SHA, so any completed success passes;
+          # fail fast only once the latest run completed without success.
+          # Transient API errors are retried inside the bound instead of
+          # aborting the gate on the first 5xx (#269).
+          for attempt in $(seq 1 30); do
+            state="$(gh api "repos/${REPO}/actions/runs?head_sha=${sha}&per_page=100" \
+              --jq '[.workflow_runs[] | select(.path == ".github/workflows/php.yml")] as $runs | "\($runs | map(select(.status == "completed" and .conclusion == "success")) | length) \(($runs | sort_by(.created_at) | last | .status) // "missing") \(($runs | sort_by(.created_at) | last | .conclusion) // "")"' 2>/dev/null || true)"
+            [ -n "$state" ] || state="0 missing "
+            successes="${state%% *}"
+            rest="${state#* }"
+            status="${rest%% *}"
+            conclusion="${rest#* }"
+            if [ "$successes" -gt 0 ] || [ "$status" = "completed" ]; then
+              break
+            fi
+            if [ "$attempt" -lt 30 ]; then
+              sleep 60
+            fi
+          done
+          if [ "$successes" -eq 0 ]; then
+            echo "ERROR: CI for ${sha} has no successful php.yml run (latest status=${status}, conclusion=${conclusion:-missing}); refusing to release." >&2
             exit 1
           fi
 
   build-release:
     needs: ci-gate
     runs-on: ubuntu-latest
+    # Only the publishing job needs the write token (#286).
+    permissions:
+      contents: write
 
     services:
       mysql:
@@ -84,6 +110,29 @@ jobs:
       # phpcs.xml scans "." and cannot pass over the MODX core (#243).
       - name: PHPCS
         run: composer phpcs
+
+      # Defense in depth (#286): the ci-gate requires a green CI run for
+      # this commit, but the release job itself re-checks the ceiling,
+      # static analysis and frontend lint before building, so weakening
+      # the gate cannot silently drop the package back to floor-only
+      # checks on a single PHP version.
+      - name: PHPCompatibility (PHP 8.0-8.5 ceiling)
+        run: composer phpcs:php8
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint:js
 
       - name: Install MODX 2.8.8
         env:
