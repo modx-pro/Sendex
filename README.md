@@ -20,6 +20,9 @@ Build/package notes:
 - Newsletters and subscribers in the manager
 - Add users one by one or from a MODX user group (active and unblocked accounts only)
 - Guest subscribe with email confirmation; authenticated users subscribe directly
+- Prefetch-safe confirmation form (GET renders it, POST subscribes) and unsubscribe form (GET renders it unless `sendex_unsubscribe_require_confirm` is disabled)
+- RFC 8058 `List-Unsubscribe` headers with one-click unsubscribe for supporting mail clients when the unsubscribe URL is HTTPS
+- Dedicated manager ACL permissions (`sendex_view` / `sendex_manage` / `sendex_send` / `sendex_export`) with a legacy fallback
 - Guest rows with the same email merge onto a new/activated `modUser` (no second subscriber row)
 - Queue letters; send one, send all, or flush via cron
 - Batched manager sending with a progress bar and Cancel button
@@ -131,6 +134,10 @@ Confirmation rate limiting reads the visitor address from `$_SERVER['REMOTE_ADDR
 
 Several widgets on one page need distinct `&widgetKey=` values (for example `instant` vs `confirm`) so AJAX POST is handled only by the matching snippet instance. Email confirm/unsubscribe links omit `sendex_widget_key`; keep one snippet on the landing page without `widgetKey` to handle those URLs.
 
+### Confirming a subscription
+
+The confirmation link from the activation email (`sx_action=confirm&hash=...`) does not subscribe on a plain GET: mail scanners prefetch links at delivery time, so the snippet renders the `tpl.Sendex.confirm` form and only its POST consumes the hash and completes the subscription — the same prefetch-safe pattern as email unsubscribe. Custom pages need nothing extra beyond keeping one snippet instance (without `widgetKey`) on the landing page to handle the link.
+
 ### AJAX subscribe / unsubscribe (#42)
 
 Default chunks include `data-sendex-*` hooks; the snippet registers `sendex.js`, which submits forms via `fetch` and swaps the widget without a full page reload. The server answers with JSON `{success, message, html}`.
@@ -192,9 +199,10 @@ Packaged in **System → System Settings**, namespace `sendex`, area "Main":
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `sendex_export_fields` | `email` | Comma-separated CSV export columns: `id`, `user_id`, `email`, `username`, `fullname`, `phone`, `mobilephone` |
-| `sendex_hide_export_button` | `No` | Hide the subscriber export button |
+| `sendex_hide_export_button` | `No` | Hide the subscriber export button (it is also hidden without `sendex_export` permission; legacy fallback applies) |
 | `sendex_confirm_email` | `Yes` | Guest subscribe requires email confirmation |
 | `sendex_confirm_rate_limit` | `60` | Seconds between confirmation emails per address and newsletter, plus a per-IP window that is also scoped by newsletter; `0` disables |
+| `sendex_confirm_rate_limit_adopted` | `No` | Internal marker set by the settings resolver once the 60s default has been materialized, so a deliberately disabled limit (`0`) is not re-enabled on later upgrades. Do not edit manually |
 | `sendex_csrf_protect` | `Yes` | Validate the front-end `sendex_csrf` token |
 | `sendex_unsubscribe_require_confirm` | `Yes` | A plain GET unsubscribe link only shows the confirmation form |
 | `sendex_queue_max_attempts` | `5` | Send attempts per queue email before it is dropped; `0` = unlimited (not recommended) |
@@ -219,7 +227,7 @@ php core/components/sendex/cron/send.php /path/to/config.core.php
 MODX_CONFIG_CORE=/path/to/config.core.php php core/components/sendex/cron/send.php
 ```
 
-Set the batch size with the `sendex_queue_limit` system setting (default `100`). The same limit bounds one manager send batch: the manager keeps requesting batches with a progress bar until the queue is empty (Cancel stops after the current batch).
+Set the batch size with the `sendex_queue_limit` system setting (default `100`). The same limit bounds one manager send batch: the manager keeps requesting batches with a progress bar until the queue is empty (Cancel stops after the current batch). An empty, zero or negative value falls back to the default `100`, so the setting cannot make a run unbounded.
 
 ## Tests
 
@@ -229,7 +237,7 @@ composer test
 composer test:coverage   # needs phpdbg
 ```
 
-Unit tests use lightweight MODX/xPDO stubs (no MODX install). Coverage includes subscription/confirm flows, queue lifecycle events, queue claim, group subscribe, ACL contracts, frontend snippet contracts, and mail header sanitization. CI runs `php -l` and PHPUnit on PHP 7.4–8.5; PHPCS + PHPCompatibility, PHPStan and the Clover coverage upload run on PHP 8.2, and ESLint runs on Node 20. PHPCS runs twice: `phpcs.xml` guards the PHP 7.4 floor and `phpcs-php8.xml` guards the PHP 8.0–8.5 ceiling with warnings enabled.
+Unit tests use lightweight MODX/xPDO stubs (no MODX install). Coverage includes subscription/confirm flows, queue lifecycle events, queue claim, group subscribe, ACL contracts, frontend snippet contracts, and mail header sanitization. CI runs `php -l` and PHPUnit on PHP 7.4–8.5; PHPCS + PHPCompatibility and PHPStan (model layer and mgr processors) run on PHP 8.2; the PHPUnit matrix variant with pcov uploads Clover coverage and prints the line-coverage percentage in the run summary (report-only, no threshold gate), and ESLint runs on Node 20. PHPCS runs twice: `phpcs.xml` guards the PHP 7.4 floor and `phpcs-php8.xml` guards the PHP 8.0–8.5 ceiling with warnings enabled.
 
 Real integration scenarios run in a dedicated CI job on MODX 2.8.8 (PHP 8.1) and MODX 3.2.4 (PHP 8.2): build the transport, install and reinstall it, upgrade 1.1.3 / 2.0.2 fixtures, call every manager connector action, and deliver the queue through `cron/send.php` with SMTP interception and a Sendex deprecation/error log gate. Use `MODX_VERSION=2.8.8 .github/scripts/integration.sh` locally with a disposable MySQL and a downloaded MODX zip.
 
@@ -259,7 +267,7 @@ Params: `newsletter`, `newsletter_id`, `user_id`, `email`, `subscriber`, `source
 | `sxOnQueueSendFailed` | After mail failure + requeue | No |
 | `sxOnQueueFlushComplete` | After `flush` batch | No |
 
-`sxOnBeforeAddQueues` receives the full `subscribers` list (and may mutate it) when a plugin is registered for the event; without listeners the list is streamed in batches. `flush` returns `sent`/`skipped`/`failed`/`remaining`; the manager loops batches while `remaining > 0`.
+`sxOnBeforeAddQueues` receives the full `subscribers` list (and may mutate it) when a plugin is registered for the event; without listeners the list is streamed in batches. `flush` returns `sent`/`skipped`/`failed`/`remaining`; the manager loops batches while `remaining > 0`. A throwing `sxOnQueueSend` handler is logged and ignored — the letter has already gone out, so it never requeues the row.
 
 ### Listens to (plugin.sendex.php)
 
