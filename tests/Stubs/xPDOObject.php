@@ -6,4 +6,12 @@
  */
 class xPDOObject extends xPDOSimpleObject
 {
+    /**
+     * @param null $cacheFlag
+     * @return bool
+     */
+    public function save($cacheFlag = null)
+    {
+        return true;
+    }
 }

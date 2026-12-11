@@ -28,6 +28,10 @@ require_once __DIR__ . '/Stubs/modProcessor.php';
 require_once __DIR__ . '/Stubs/modObjectProcessor.php';
 require_once __DIR__ . '/Stubs/modObjectCreateProcessor.php';
 require_once __DIR__ . '/Stubs/modObjectUpdateProcessor.php';
+require_once __DIR__ . '/Stubs/modObjectGetProcessor.php';
+require_once __DIR__ . '/Stubs/modObjectGetListProcessor.php';
+require_once __DIR__ . '/Stubs/xPDOObject.php';
+require_once __DIR__ . '/Stubs/xPDOQuery.php';
 
 require_once dirname(__DIR__) . '/core/components/sendex/model/sendex/sxnewsletter.class.php';
 require_once dirname(__DIR__) . '/core/components/sendex/model/sendex/sxqueuesender.class.php';

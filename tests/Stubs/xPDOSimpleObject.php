@@ -43,6 +43,15 @@ class xPDOSimpleObject
     }
 
     /**
+     * @param null $cacheFlag
+     * @return bool
+     */
+    public function save($cacheFlag = null)
+    {
+        return true;
+    }
+
+    /**
      * @param array $array
      * @param string $keyPrefix
      * @param bool $setPrimaryKeys
