@@ -182,4 +182,39 @@ class MgrGridSelectionContractTest extends TestCase
         $this->assertStringNotContainsString("val = '<sup>(' + val + ')</sup> ' + row.data['templatename'];", $source);
         $this->assertStringContainsString("return name ? '<sup>(' + id + ')</sup> ' + name : id;", $source);
     }
+
+    public function testRunBatchesFailureMergesBatchAndFinishes()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/assets/components/sendex/js/mgr/misc/utils.js'
+        );
+
+        // Extract the failure listener body of runBatches.
+        if (
+            !preg_match(
+                '/failure:\s*\{fn:\s*function\(r\)\s*\{(.*?)\}, scope: this\}/s',
+                $source,
+                $match
+            )
+        ) {
+            $this->fail('runBatches failure listener not found');
+        }
+        $failureBody = $match[1];
+
+        // A failed batch may already have sent rows: its object must be
+        // merged into the totals and the normal finish path (which calls
+        // onComplete -> grid refresh) must still run (#268).
+        $this->assertStringContainsString('mergeBatch(', $failureBody);
+        $this->assertStringContainsString('r.object', $failureBody);
+        $this->assertStringContainsString('stopped = true;', $failureBody);
+        $this->assertStringContainsString('finish();', $failureBody);
+        // Merge must happen before finish so onComplete sees the totals.
+        $this->assertLessThan(
+            strpos($failureBody, 'finish();'),
+            strpos($failureBody, 'mergeBatch(')
+        );
+        // No second MODx.msg.status here: it would overwrite the totals
+        // toast from onComplete; core alerts the error itself.
+        $this->assertStringNotContainsString('MODx.msg.status({', $failureBody);
+    }
 }

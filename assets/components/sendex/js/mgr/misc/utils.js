@@ -111,6 +111,14 @@ Sendex.utils.runBatches = function(config) {
         }
     };
 
+    const mergeBatch = function(batch) {
+        batch = batch || {};
+        totals.sent += Number(batch.sent || 0);
+        totals.skipped += Number(batch.skipped || 0);
+        totals.failed += Number(batch.failed || 0);
+        totals.remaining = Number(batch.remaining || 0);
+    };
+
     const run = function() {
         if (stopped) {
             finish();
@@ -121,11 +129,7 @@ Sendex.utils.runBatches = function(config) {
             params: params,
             listeners: {
                 success: {fn: function(r) {
-                    const batch = (r && r.object) ? r.object : {};
-                    totals.sent += Number(batch.sent || 0);
-                    totals.skipped += Number(batch.skipped || 0);
-                    totals.failed += Number(batch.failed || 0);
-                    totals.remaining = Number(batch.remaining || 0);
+                    mergeBatch((r && r.object) ? r.object : {});
 
                     renderProgress();
                     startPulse();
@@ -139,12 +143,15 @@ Sendex.utils.runBatches = function(config) {
                     }
                 }, scope: this},
                 failure: {fn: function(r) {
-                    stopPulse();
-                    Ext.Msg.hide();
-                    const message = (r && r.message)
-                        || (r && r.a && r.a.result && r.a.result.message)
-                        || '';
-                    MODx.msg.status({title: _('error'), message: message});
+                    // The failed batch may already have sent rows (and its
+                    // object carries them): merge before finishing so the
+                    // totals, grid refresh and onComplete still happen (#268).
+                    // No extra error toast here: MODx.msg.status would
+                    // overwrite the totals toast from onComplete, and core
+                    // already alerts the failure message after the listener.
+                    mergeBatch((r && r.object) ? r.object : {});
+                    stopped = true;
+                    finish();
                 }, scope: this}
             }
         });
