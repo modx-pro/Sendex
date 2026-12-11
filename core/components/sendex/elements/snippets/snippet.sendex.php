@@ -363,6 +363,11 @@ if ($handlesRequest) {
             );
             if ($flashToken !== '') {
                 $params['sx_flash'] = $flashToken;
+            } elseif (!empty($placeholders['message'])) {
+                $modx->log(
+                    MODX_LOG_LEVEL_ERROR,
+                    '[Sendex] PRG flash token could not be issued; the message will not survive the redirect'
+                );
             }
             unset(
                 $params['sx_message'],

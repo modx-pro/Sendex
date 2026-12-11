@@ -229,6 +229,20 @@ class SubscribeFlashTest extends TestCase
         );
     }
 
+    public function testEncodeFailsWhenRegistrySendFails()
+    {
+        // storeFlash must propagate the registry failure: issuing a token
+        // whose nonce was never persisted would be rejected on restore
+        // with no trace anywhere (#272).
+        $this->modx->failRegisterSend = true;
+
+        $this->assertFalse(sxSubscribeRegistry::storeFlash($this->modx, 'any-nonce', 60));
+        $this->assertSame(
+            '',
+            sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant')
+        );
+    }
+
     public function testFlashWithoutServerSideNonceIsRejected()
     {
         $token = sxSubscribeFlash::encode($this->modx, $this->payload(), 5, 'instant');

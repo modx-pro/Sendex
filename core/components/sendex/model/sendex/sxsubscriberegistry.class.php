@@ -93,7 +93,7 @@ class sxSubscribeRegistry
 
         $instance->connect();
         $instance->subscribe($path);
-        $instance->send(
+        $sent = $instance->send(
             $path,
             array(
                 $hash => $entry,
@@ -101,7 +101,12 @@ class sxSubscribeRegistry
             array('ttl' => $ttl)
         );
 
-        return true;
+        // modDbRegister::send() reports failure with false (see the real
+        // implementation's boolean return); anything else counts as
+        // recorded. Reporting unconditional success issued tokens whose
+        // nonce was never persisted and that restore() would always
+        // reject (#272).
+        return $sent !== false;
     }
 
     /**
@@ -117,17 +122,30 @@ class sxSubscribeRegistry
             return null;
         }
 
-        $instance->connect();
-        $instance->subscribe($path . $hash);
+        // modDbRegister::read() SELECTs the row and only then deletes it:
+        // without serialization, parallel requests presenting the same
+        // hash/nonce can both pass the read and replay it (flash nonce
+        // #239 was only sequentially single-use, #272). A per-key flock
+        // serializes consumers of the same key on this host, the same
+        // best-effort pattern as the rate-limit locks above; cross-host
+        // consumers share the DB but not the filesystem and keep the
+        // pre-existing window.
+        $lock = self::acquireConsumeLock($path . $hash);
+        try {
+            $instance->connect();
+            $instance->subscribe($path . $hash);
 
-        $messages = $instance->read(array('poll_limit' => 1));
-        if (empty($messages[0])) {
-            return null;
+            $messages = $instance->read(array('poll_limit' => 1));
+            if (empty($messages[0])) {
+                return null;
+            }
+
+            $entry = reset($messages);
+
+            return is_array($entry) ? $entry : null;
+        } finally {
+            self::releaseConsumeLock($lock);
         }
-
-        $entry = reset($messages);
-
-        return is_array($entry) ? $entry : null;
     }
 
     /**
@@ -460,15 +478,10 @@ class sxSubscribeRegistry
     {
         $locks = array();
         foreach (self::rateLimitLockKeys($email, $newsletterId, $ip) as $key) {
-            $handle = self::openRateLimitLock($key);
-            if (!$handle) {
-                continue;
+            $handle = self::lockFile('sendex-confirm-', $key);
+            if ($handle) {
+                $locks[] = $handle;
             }
-            if (function_exists('flock') && !flock($handle, LOCK_EX)) {
-                fclose($handle);
-                continue;
-            }
-            $locks[] = $handle;
         }
 
         return $locks;
@@ -481,6 +494,59 @@ class sxSubscribeRegistry
     private static function releaseRateLimitLocks(array $locks)
     {
         foreach (array_reverse($locks) as $handle) {
+            self::unlockFile($handle);
+        }
+    }
+
+    /**
+     * @param string $key
+     * @param string $prefix
+     * @return resource|false
+     */
+    private static function openLockFile($key, $prefix)
+    {
+        if (!function_exists('sys_get_temp_dir') || !function_exists('fopen')) {
+            return false;
+        }
+
+        $path = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
+            . DIRECTORY_SEPARATOR
+            . $prefix
+            . sha1((string) $key)
+            . '.lock';
+
+        return @fopen($path, 'c');
+    }
+
+    /**
+     * Open and exclusively lock a temp lock file.
+     *
+     * @param string $prefix
+     * @param string $key
+     * @return resource|false
+     */
+    private static function lockFile($prefix, $key)
+    {
+        $handle = self::openLockFile($key, $prefix);
+        if (!$handle) {
+            return false;
+        }
+        if (function_exists('flock') && !flock($handle, LOCK_EX)) {
+            fclose($handle);
+
+            return false;
+        }
+
+        return $handle;
+    }
+
+    /**
+     * @param resource|false $handle
+     * @return void
+     */
+    private static function unlockFile($handle)
+    {
+        if ($handle) {
             if (function_exists('flock')) {
                 flock($handle, LOCK_UN);
             }
@@ -489,21 +555,22 @@ class sxSubscribeRegistry
     }
 
     /**
+     * Best-effort exclusive lock for one registry key (#272).
+     *
      * @param string $key
      * @return resource|false
      */
-    private static function openRateLimitLock($key)
+    private static function acquireConsumeLock($key)
     {
-        if (!function_exists('sys_get_temp_dir') || !function_exists('fopen')) {
-            return false;
-        }
+        return self::lockFile('sendex-consume-', $key);
+    }
 
-        $path = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
-            . DIRECTORY_SEPARATOR
-            . 'sendex-confirm-'
-            . sha1((string) $key)
-            . '.lock';
-
-        return @fopen($path, 'c');
+    /**
+     * @param resource|false $handle
+     * @return void
+     */
+    private static function releaseConsumeLock($handle)
+    {
+        self::unlockFile($handle);
     }
 }
