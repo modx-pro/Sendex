@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0-pl] - 2026-12-11
 
 ### Added
 - [#170] Sendex ships the `SendexPolicyTemplate` access policy template with dedicated permissions `sendex_view`, `sendex_manage`, `sendex_send` and `sendex_export` (en/ru lexicons) and a ready-to-use `SendexPolicy`. The manager menu requires `sendex_view`; read processors require `sendex_view`; mutations require `sendex_manage`; sending requires `sendex_send`; subscriber export requires `sendex_export`. On install/upgrade the permissions are granted to manager policies that already had view/edit access to the Sendex manager (Administrator always gets all four), so existing administrators are not locked out. Review the policies after upgrading: groups that could send before keep `sendex_send`.
