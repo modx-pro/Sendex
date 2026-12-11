@@ -19,13 +19,25 @@ class TestableSubscribeCsrf extends sxSubscribeCsrf
     /** @var bool */
     public static $writeCookies = true;
 
+    /**
+     * Seam switch: when true (default, legacy tests), writeCookie() also
+     * populates the read-side cookie map. Set false to mimic real
+     * setcookie() semantics, which never updates $_COOKIE within the
+     * request — the faithful multi-widget scenario of #270.
+     *
+     * @var bool
+     */
+    public static $populateCookiesOnWrite = true;
+
     public static function reset()
     {
         static::$sessionActive = false;
         static::$cookies = array();
         static::$writtenCookies = array();
         static::$writeCookies = true;
+        static::$populateCookiesOnWrite = true;
         static::$logged = array();
+        static::$cookieToken = null;
         $_SESSION = array();
     }
 
@@ -59,7 +71,9 @@ class TestableSubscribeCsrf extends sxSubscribeCsrf
         }
 
         static::$writtenCookies[$name] = $value;
-        static::$cookies[$name] = $value;
+        if (static::$populateCookiesOnWrite) {
+            static::$cookies[$name] = $value;
+        }
 
         return true;
     }

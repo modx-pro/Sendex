@@ -12,6 +12,18 @@ class sxSubscribeCsrf
     protected static $logged = array();
 
     /**
+     * Cookie token issued in this request (#270).
+     *
+     * setcookie() does not update $_COOKIE, so without this cache every
+     * widget on the same page would mint a different token and overwrite
+     * the Set-Cookie header — only the last widget's form would validate
+     * on the visitor's first request.
+     *
+     * @var string|null
+     */
+    protected static $cookieToken = null;
+
+    /**
      * @param object $modx
      * @param array $scriptProperties
      * @return bool
@@ -51,8 +63,17 @@ class sxSubscribeCsrf
             $modx
         );
 
+        // Reuse only if the cached token validates under the current
+        // signing key: a later call under a different site/context must
+        // not receive the first context's token (#270 review).
+        if (static::$cookieToken !== null && static::isValidCookie(static::$cookieToken, $modx)) {
+            return static::$cookieToken;
+        }
+
         $cookie = static::readCookie(self::COOKIE_KEY);
         if ($cookie !== '' && static::isValidCookie($cookie, $modx)) {
+            static::$cookieToken = $cookie;
+
             return $cookie;
         }
 
@@ -63,7 +84,9 @@ class sxSubscribeCsrf
         }
 
         $token = static::encodeToken($nonce, $signature);
-        if (!static::writeCookie(self::COOKIE_KEY, $token, $modx)) {
+        if (static::writeCookie(self::COOKIE_KEY, $token, $modx)) {
+            static::$cookieToken = $token;
+        } else {
             static::logOnce(
                 'cookie',
                 modX::LOG_LEVEL_ERROR,
