@@ -107,6 +107,27 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringNotContainsString('sendEmail', $branch);
     }
 
+    public function testGuestPathPadsTimingAndHidesSmtpFailure()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+
+        // Timing equalization (#273): anonymous confirm-mode responses are
+        // padded to a common minimum with jitter, so the already-subscribed
+        // branch (no mail render/send) is not distinguishable by TTFB.
+        $this->assertStringContainsString('$guestStartedAt = microtime(true);', $source);
+        $this->assertStringContainsString('random_int(0, $maxJitterMs)', $source);
+        $this->assertStringContainsString('usleep(', $source);
+        $this->assertStringContainsString('if ($requireConfirm && !$isAuthenticated) {', $source);
+
+        // A failed confirmation send must not produce a distinct guest-facing
+        // error (it would reveal the address was not subscribed yet): the
+        // reason goes to the server log, guests get the uniform answer.
+        $this->assertStringContainsString('confirmation email send failed for newsletter', $source);
+        $this->assertStringContainsString('sendex_subscribe_err_email_send', $source);
+    }
+
     public function testSnippetExemptsCodeUnsubscribeFromCsrf()
     {
         $source = file_get_contents(

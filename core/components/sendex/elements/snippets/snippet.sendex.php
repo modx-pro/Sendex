@@ -157,6 +157,7 @@ if ($handlesRequest) {
                 } elseif (!empty($_REQUEST['email'])) {
                     $email = trim((string) $modx->getOption('email', $_REQUEST, ''));
                     $clientIp = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+                    $guestStartedAt = microtime(true);
                     // Guest branch: never pass mgr session user id when web is anonymous (#164).
                     // Anonymous confirm flow takes the locked rate-limit claim before any
                     // registry write (#271): checkEmail() stores the confirm hash, and a
@@ -264,13 +265,51 @@ if ($handlesRequest) {
                                     // behind, and release only our own claim (#271).
                                     sxSubscribeRegistry::consume($modx, $guestResult['hash']);
                                     sxSubscribeRegistry::releaseConfirmRateLimit($modx, $email, $newsletterId, $clientIp, $claimOwner);
-                                    $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_send');
-                                    $placeholders['error'] = 1;
+                                    $modx->log(
+                                        MODX_LOG_LEVEL_ERROR,
+                                        '[Sendex] confirmation email send failed for newsletter '
+                                        . (int) $newsletterId . ': '
+                                        . (is_string($response) && $response !== '' ? $response : 'unknown error')
+                                    );
+                                    if ($isAuthenticated) {
+                                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_err_email_send');
+                                        $placeholders['error'] = 1;
+                                    } else {
+                                        // Uniform guest answer (#273): a distinct SMTP-error
+                                        // here would reveal that the address was NOT
+                                        // subscribed yet. The failure is in the server
+                                        // log above; the window was released for retry.
+                                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_subscribed');
+                                        $params['sx_subscribed'] = 1;
+                                    }
                                 } else {
                                     $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_subscribed');
                                     $params['sx_subscribed'] = 1;
                                 }
                             }
+                        }
+                    }
+                    if ($requireConfirm && !$isAuthenticated) {
+                        // Timing equalization (#273): the already-subscribed
+                        // branch never renders/sends mail, the confirm branch
+                        // does — without padding, response time alone enumerates
+                        // list membership. Pad every anonymous confirm-mode
+                        // guest response to a common minimum with jitter; a
+                        // slow SMTP still takes longer, but the fast-path
+                        // oracle (the repeatable one) is closed. 750ms floor
+                        // sits above typical no-mail handling (~50-150ms) and
+                        // fast local/remote SMTP round-trips.
+                        $minResponseSeconds = 0.75;
+                        $maxJitterMs = 250;
+                        try {
+                            $jitterMs = random_int(0, $maxJitterMs);
+                        } catch (Throwable $e) {
+                            $jitterMs = 0;
+                        }
+                        $elapsed = microtime(true) - $guestStartedAt;
+                        $target = $minResponseSeconds + ($jitterMs / 1000);
+                        if ($elapsed < $target) {
+                            usleep((int) (($target - $elapsed) * 1000000));
                         }
                     }
                 } else {
