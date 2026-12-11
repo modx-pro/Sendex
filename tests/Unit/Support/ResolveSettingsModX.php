@@ -1,12 +1,28 @@
 <?php
 
 require_once __DIR__ . '/ResolvePolicyRecord.php';
+require_once __DIR__ . '/ResolveSettingsCacheManager.php';
 
 /**
  * Minimal modX stub for the Sendex settings resolver (#247).
  */
 class ResolveSettingsModX
 {
+    /** @var ResolveSettingsCacheManager */
+    public $cacheManager;
+
+    public function __construct()
+    {
+        $this->cacheManager = new ResolveSettingsCacheManager();
+    }
+
+    /**
+     * @return ResolveSettingsCacheManager
+     */
+    public function getCacheManager()
+    {
+        return $this->cacheManager;
+    }
     /** @var array<string,ResolvePolicyRecord[]> */
     public $objects = array();
 

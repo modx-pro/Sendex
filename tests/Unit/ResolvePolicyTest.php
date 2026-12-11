@@ -299,6 +299,18 @@ class ResolvePolicyTest extends TestCase
         ));
     }
 
+    public function testPolicyTemplateVehicleIsInstallOnly()
+    {
+        // The template vehicle hardcodes template_group=1; with UPDATE_OBJECT
+        // it would reset a deliberately chosen group on every upgrade before
+        // the resolver's preserve-logic runs (#275). The vehicle must stay
+        // install-only like the policy vehicle (#251); the resolver repairs
+        // the template (permissions, default group) itself.
+        $config = file_get_contents(dirname(__DIR__, 2) . '/_build/build.config.php');
+
+        $this->assertStringContainsString("define('BUILD_POLICY_TEMPLATE_UPDATE', false);", $config);
+    }
+
     /**
      * @param string $packageAction
      * @return bool

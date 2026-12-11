@@ -63,6 +63,35 @@ class ResolveMenuModX
 
     /**
      * @param string $class
+     * @param array|null $criteria
+     * @return int
+     */
+    public function getCount($class, $criteria = null)
+    {
+        $records = $class === 'modMenu' ? $this->menus : ($class === 'modAction' ? $this->actions : array());
+        $count = 0;
+        foreach ($records as $record) {
+            if (is_array($criteria)) {
+                $match = true;
+                foreach ($criteria as $key => $value) {
+                    if ((string) $record->get($key) !== (string) $value) {
+                        $match = false;
+                        break;
+                    }
+                }
+                if ($match) {
+                    $count++;
+                }
+                continue;
+            }
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * @param string $class
      * @return ResolveMenuRecord|null
      */
     public function newObject($class)

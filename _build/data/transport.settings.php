@@ -27,6 +27,12 @@ $tmp = [
         'key'   => 'sendex_confirm_rate_limit',
         'area'  => 'sendex_main',
     ),
+    'confirm_rate_limit_adopted' => array(
+        'xtype' => 'combo-boolean',
+        'value' => false,
+        'key'   => 'sendex_confirm_rate_limit_adopted',
+        'area'  => 'sendex_main',
+    ),
     'csrf_protect'       => array(
         'xtype' => 'combo-boolean',
         'value' => true,

@@ -116,6 +116,48 @@ class ResolveMenuTest extends TestCase
         $this->assertSame((int) $sendexAction->get('id'), (int) $menu->get('action'));
     }
 
+    public function testModx2DoesNotRewriteActionSharedWithAnotherMenu()
+    {
+        $modx = new ResolveMenuModX();
+        $modx->modxVersion = '2';
+        $sharedAction = new ResolveMenuRecord(array(
+            'id' => 42,
+            'namespace' => 'sendex',
+            'controller' => 'home',
+            'parent' => 0,
+            'haslayout' => 0,
+            'lang_topics' => '',
+            'assets' => '',
+        ));
+        $modx->actions[] = $sharedAction;
+        $menu = new ResolveMenuRecord(array(
+            'id' => 1,
+            'text' => 'sendex',
+            'action' => 42,
+            'permissions' => '',
+        ));
+        $modx->menus[] = $menu;
+        // A second menu entry references the same sendex-namespace action:
+        // rewriting its controller would break that entry (#279).
+        $modx->menus[] = new ResolveMenuRecord(array(
+            'id' => 2,
+            'text' => 'othertool',
+            'action' => 42,
+            'permissions' => '',
+        ));
+
+        $this->assertTrue($this->runResolver($modx));
+
+        $this->assertSame('home', $sharedAction->get('controller'));
+        $this->assertCount(2, $modx->actions);
+        $sendexAction = $modx->getObject('modAction', array(
+            'namespace' => 'sendex',
+            'controller' => 'index',
+        ));
+        $this->assertNotNull($sendexAction);
+        $this->assertSame((int) $sendexAction->get('id'), (int) $menu->get('action'));
+    }
+
     public function testModx3CreatesMissingMenuOnceAndIsIdempotent()
     {
         $modx = new ResolveMenuModX();

@@ -44,7 +44,11 @@ define('BUILD_EVENT_UPDATE', true);
 // The policy vehicle is install-only: updating it on upgrade would overwrite
 // manager changes (revoked permissions, template) with the packaged defaults (#251).
 define('BUILD_POLICY_UPDATE', false);
-define('BUILD_POLICY_TEMPLATE_UPDATE', true);
+// The template vehicle is install-only for the same reason: updating it would
+// reset a deliberately chosen template_group to the hardcoded 1 before the
+// policy resolver runs (#275). The resolver still creates/repairs the template
+// (missing permissions, default group move) on every upgrade.
+define('BUILD_POLICY_TEMPLATE_UPDATE', false);
 define('BUILD_PERMISSION_UPDATE', true);
 
 define('BUILD_CHUNK_STATIC', false);
