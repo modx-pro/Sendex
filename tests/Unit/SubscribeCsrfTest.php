@@ -115,6 +115,30 @@ class SubscribeCsrfTest extends TestCase
         $this->assertCount(1, TestableSubscribeCsrf::$writtenCookies);
     }
 
+    public function testNoSessionReusesCookieTokenWithoutWriteBack()
+    {
+        // Real setcookie() semantics: writing a cookie does not update the
+        // read-side map within the same request. A second widget must still
+        // get the first widget's token from the per-request cache, or the
+        // first widget's form can never pass CSRF on the first visit (#270).
+        TestableSubscribeCsrf::$populateCookiesOnWrite = false;
+
+        $first = TestableSubscribeCsrf::token($this->modx);
+        $second = TestableSubscribeCsrf::token($this->modx);
+
+        $this->assertNotSame('', $first);
+        $this->assertSame($first, $second);
+        $this->assertCount(1, TestableSubscribeCsrf::$writtenCookies);
+        $this->assertSame(
+            $first,
+            TestableSubscribeCsrf::$writtenCookies[TestableSubscribeCsrf::COOKIE_KEY]
+        );
+
+        // Once the browser stores the cookie, the token validates.
+        TestableSubscribeCsrf::$cookies[TestableSubscribeCsrf::COOKIE_KEY] = $first;
+        $this->assertTrue(TestableSubscribeCsrf::isValid($first, $this->modx));
+    }
+
     public function testNoSessionRejectsTamperedOrMissingCookie()
     {
         $token = TestableSubscribeCsrf::token($this->modx);
@@ -170,6 +194,12 @@ class SubscribeCsrfTest extends TestCase
         $this->assertNotSame('', $token);
         $this->assertArrayNotHasKey(TestableSubscribeCsrf::COOKIE_KEY, TestableSubscribeCsrf::$writtenCookies);
         $this->assertFalse(TestableSubscribeCsrf::isValid($token, $this->modx));
+
+        // Without a delivered cookie no token can validate: fail closed
+        // on every issuance attempt in the same request too (#270).
+        $again = TestableSubscribeCsrf::token($this->modx);
+        $this->assertNotSame('', $again);
+        $this->assertFalse(TestableSubscribeCsrf::isValid($again, $this->modx));
 
         $errors = $this->logMessages(modX::LOG_LEVEL_ERROR);
 
