@@ -12,6 +12,7 @@ $_lang['sendex_newsletters_intro'] = 'On this page you create and edit your news
 $_lang['sendex_btn_create'] = 'Create';
 $_lang['sendex_btn_subscribe'] = 'Subscribe!';
 $_lang['sendex_btn_unsubscribe'] = 'Unsubscribe';
+$_lang['sendex_btn_confirm'] = 'Confirm subscription';
 $_lang['sendex_btn_send_all'] = 'Send all';
 $_lang['sendex_btn_send_subscribers'] = 'Send to subscribers';
 $_lang['sendex_btn_remove_all'] = 'Remove all';
@@ -122,6 +123,7 @@ $_lang['sendex_err_auth_req'] = 'You must be authorized for work with newsletter
 
 $_lang['sendex_subscribe_intro'] = 'You can subscribe to newsletter «[[+name]]»!';
 $_lang['sendex_unsubscribe_intro'] = 'You already subscribed to newsletter «[[+name]]». Do you want to unsubscribe?';
+$_lang['sendex_confirm_intro'] = 'You asked to subscribe to newsletter «[[+name]]». Press the button below to confirm your subscription.';
 
 $_lang['sendex_subscribe_email_subscribed'] = 'Letter was sent to the email with a confirmation link.';
 $_lang['sendex_subscribe_email_confirmed'] = 'Your email has been successfully subscribed.';

@@ -12,6 +12,7 @@ $_lang['sendex_newsletters_intro'] = 'На этой странице вы соз
 $_lang['sendex_btn_create'] = 'Создать';
 $_lang['sendex_btn_subscribe'] = 'Подписаться!';
 $_lang['sendex_btn_unsubscribe'] = 'Отписаться';
+$_lang['sendex_btn_confirm'] = 'Подтвердить подписку';
 $_lang['sendex_btn_send_all'] = 'Отправить все';
 $_lang['sendex_btn_send_subscribers'] = 'Отправить подписчикам';
 $_lang['sendex_btn_remove_all'] = 'Удалить все';
@@ -123,6 +124,7 @@ $_lang['sendex_err_auth_req'] = 'Вы должны быть авторизова
 
 $_lang['sendex_subscribe_intro'] = 'Вы можете подписаться на рассылку «[[+name]]»!';
 $_lang['sendex_unsubscribe_intro'] = 'Вы уже подписаны на рассылку «[[+name]]». Хотите отписаться?';
+$_lang['sendex_confirm_intro'] = 'Вы запросили подписку на рассылку «[[+name]]». Нажмите кнопку ниже, чтобы подтвердить подписку.';
 
 $_lang['sendex_subscribe_email_subscribed'] = 'На указанный email отправлено письмо со ссылкой для подтверждения.';
 $_lang['sendex_subscribe_email_confirmed'] = 'Ваш email успешно подписан на рассылку.';

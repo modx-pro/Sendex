@@ -387,6 +387,7 @@ $chunks = array(
     'tpl.Sendex.subscribe.auth',
     'tpl.Sendex.subscribe.guest',
     'tpl.Sendex.unsubscribe',
+    'tpl.Sendex.confirm',
     'tpl.Sendex.activate',
 );
 foreach ($chunks as $chunk) {

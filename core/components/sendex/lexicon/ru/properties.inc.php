@@ -7,6 +7,7 @@ $_lang['sendex_prop_msgClass'] = 'CSS-класс сообщения виджет
 $_lang['sendex_prop_tplSubscribeAuth'] = 'Форма подписки на рассылку для авторизованных пользователей.';
 $_lang['sendex_prop_tplSubscribeGuest'] = 'Форма подписки на рассылку для анонимов.';
 $_lang['sendex_prop_tplUnsubscribe'] = 'Форма отписки от рассылки.';
+$_lang['sendex_prop_tplConfirm'] = 'Форма подтверждения подписки, показываемая по GET-ссылке подтверждения.';
 $_lang['sendex_prop_tplActivate'] = 'Чанк с оформлением письма активации подписки.';
 $_lang['sendex_prop_confirmEmail'] = 'Подписка гостя: требовать подтверждение по email. Пустое значение берёт системную настройку sendex_confirm_email.';
 $_lang['sendex_prop_confirmRateLimit'] = 'Секунды между confirm-письмами на адрес и рассылку. Пустое значение берёт системную настройку sendex_confirm_rate_limit.';

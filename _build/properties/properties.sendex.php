@@ -27,6 +27,10 @@ $tmp = array(
         'type'  => 'textfield',
         'value' => 'tpl.Sendex.unsubscribe',
     ),
+    'tplConfirm'        => array(
+        'type'  => 'textfield',
+        'value' => 'tpl.Sendex.confirm',
+    ),
     'tplActivate'       => array(
         'type'  => 'textfield',
         'value' => 'tpl.Sendex.activate',

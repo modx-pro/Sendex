@@ -28,6 +28,7 @@ require_once $corePath . 'model/sendex/sxsubscribermatch.class.php';
 $tplSubscribeAuth = $modx->getOption('tplSubscribeAuth', $scriptProperties, 'tpl.Sendex.subscribe.auth');
 $tplSubscribeGuest = $modx->getOption('tplSubscribeGuest', $scriptProperties, 'tpl.Sendex.subscribe.guest');
 $tplUnsubscribe = $modx->getOption('tplUnsubscribe', $scriptProperties, 'tpl.Sendex.unsubscribe');
+$tplConfirm = $modx->getOption('tplConfirm', $scriptProperties, 'tpl.Sendex.confirm');
 $tplActivate = $modx->getOption('tplActivate', $scriptProperties, 'tpl.Sendex.activate');
 if (empty($linkTTL)) {
     $linkTTL = 1800;
@@ -62,6 +63,7 @@ $requireUnsubscribeConfirm = sxSubscribeAjaxResponse::parseEnabled(
 $unsubscribeMode = sxUnsubscribeRequest::mode($_REQUEST, $_SERVER, $requireUnsubscribeConfirm);
 $isOneClickUnsubscribe = $unsubscribeMode === sxUnsubscribeRequest::MODE_ONE_CLICK;
 $showUnsubscribeConfirm = false;
+$showConfirmForm = false;
 
 // Shared widget placeholders: initial render and code-unsubscribe path.
 $widgetPlaceholders = function (array $fields) use ($modx, $widgetKey, $csrfRequired) {
@@ -320,17 +322,29 @@ if ($handlesRequest) {
                 break;
             case 'confirm':
                 if (!empty($_REQUEST['hash'])) {
-                    $response = $newsletter->confirmEmail($_REQUEST['hash']);
-                    if ($response === true) {
-                        $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_confirmed');
-                        $params['sx_confirmed'] = 1;
+                    if ($method !== 'POST') {
+                        // Prefetch-safe (#274), mirroring #180 unsubscribe: a plain
+                        // GET/HEAD (mail scanners prefetch confirmation links at
+                        // delivery) only renders the confirmation form; the hash
+                        // is consumed solely by the explicit POST below.
+                        $showConfirmForm = true;
+                        // The hash travels into a hidden input: keep request data
+                        // from breaking out of the attribute (#180 pattern).
+                        $placeholders['hash'] = htmlspecialchars((string) $_REQUEST['hash'], ENT_QUOTES, 'UTF-8');
+                        unset($params['hash']);
                     } else {
-                        $placeholders['message'] = is_string($response)
-                            ? $response
-                            : $modx->lexicon('sendex_subscribe_err_email_wrong');
-                        $placeholders['error'] = 1;
+                        $response = $newsletter->confirmEmail($_REQUEST['hash']);
+                        if ($response === true) {
+                            $placeholders['message'] = $modx->lexicon('sendex_subscribe_email_confirmed');
+                            $params['sx_confirmed'] = 1;
+                        } else {
+                            $placeholders['message'] = is_string($response)
+                                ? $response
+                                : $modx->lexicon('sendex_subscribe_err_email_wrong');
+                            $placeholders['error'] = 1;
+                        }
+                        unset($params['hash']);
                     }
-                    unset($params['hash']);
                 }
                 break;
             case 'unsubscribe':
@@ -380,7 +394,7 @@ if ($handlesRequest) {
     }
 
     unset($params['sx_action']);
-    if (!$isAjax && $handlesRequest && !$showUnsubscribeConfirm) {
+    if (!$isAjax && $handlesRequest && !$showUnsubscribeConfirm && !$showConfirmForm) {
         if (empty($modx->resource)) {
             $modx->log(
                 MODX_LOG_LEVEL_ERROR,
@@ -450,7 +464,11 @@ if (!empty($placeholders['message'])) {
         : $modx->getOption('msgClass', $scriptProperties, 'active');
 }
 
-if ($showUnsubscribeConfirm) {
+if ($showConfirmForm) {
+    // Confirmation link opened with GET/HEAD: render the form instead of the
+    // guest subscribe form; POSTing it executes the confirmation (#274).
+    $output = $modx->getChunk($tplConfirm, $placeholders);
+} elseif ($showUnsubscribeConfirm) {
     // Email unsubscribe link: show the confirmation form instead of the guest subscribe form (#180).
     $output = $modx->getChunk($tplUnsubscribe, $placeholders);
 } elseif ($isAuthenticated && ($subscriberId = $newsletter->isSubscribed($modx->user->id))) {

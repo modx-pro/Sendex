@@ -128,6 +128,42 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString('sendex_subscribe_err_email_send', $source);
     }
 
+    public function testConfirmLinkIsPrefetchSafe()
+    {
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/snippets/snippet.sendex.php'
+        );
+
+        // GET/HEAD confirm links (mail scanners prefetch them at delivery)
+        // must only render the confirmation form; the hash is consumed
+        // solely by POST (#274), mirroring the unsubscribe flow (#180).
+        $this->assertStringContainsString("if (\$method !== 'POST')", $source);
+        $this->assertStringContainsString('$showConfirmForm = true;', $source);
+        $this->assertStringContainsString('tpl.Sendex.confirm', $source);
+        $this->assertStringContainsString("htmlspecialchars((string) \$_REQUEST['hash'], ENT_QUOTES, 'UTF-8')", $source);
+
+        $confirmCase = strpos($source, "case 'confirm':");
+        $executePos = strpos($source, '$newsletter->confirmEmail($_REQUEST', $confirmCase);
+        $gatePos = strpos($source, "if (\$method !== 'POST')", $confirmCase);
+        $this->assertNotFalse($confirmCase);
+        $this->assertNotFalse($executePos);
+        $this->assertNotFalse($gatePos);
+        $this->assertLessThan($executePos, $gatePos, 'the POST gate must precede confirmEmail execution');
+
+        // The packaged chunk posts the hash back as sx_action=confirm.
+        $chunk = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/elements/chunks/chunk.confirm.tpl'
+        );
+        $this->assertStringContainsString('name="sx_action" value="confirm"', $chunk);
+        $this->assertStringContainsString('name="hash" value="[[+hash]]"', $chunk);
+        $this->assertStringContainsString('method="post"', $chunk);
+
+        $transport = file_get_contents(
+            dirname(__DIR__, 2) . '/_build/data/transport.chunks.php'
+        );
+        $this->assertStringContainsString("'tpl.Sendex.confirm'", $transport);
+    }
+
     public function testSnippetExemptsCodeUnsubscribeFromCsrf()
     {
         $source = file_get_contents(
