@@ -62,6 +62,26 @@ class SubscribeRegistryTest extends TestCase
         $this->assertNull(sxSubscribeRegistry::consumeFlash($this->modx, 'nonce1'));
     }
 
+    public function testConsumeAtSerializesSameKeyConsumers(): void
+    {
+        // modDbRegister::read() selects before it deletes, so parallel
+        // consumers of one hash/nonce must be serialized by a per-key lock
+        // or both can replay it (#272). The in-memory stub cannot reproduce
+        // the race, so pin the lock in the consume path by contract.
+        $source = file_get_contents(
+            dirname(__DIR__, 2) . '/core/components/sendex/model/sendex/sxsubscriberegistry.class.php'
+        );
+        $start = strpos($source, 'function consumeAt(');
+        $end = strpos($source, 'public static function restore(');
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $body = substr($source, $start, $end - $start);
+
+        $this->assertStringContainsString('acquireConsumeLock($path . $hash)', $body);
+        $this->assertStringContainsString('finally', $body);
+        $this->assertStringContainsString('releaseConsumeLock($lock)', $body);
+    }
+
     public function testConfirmRateLimitTouchAndCheck(): void
     {
         $this->assertFalse(sxSubscribeRegistry::isConfirmRateLimited($this->modx, 'a@example.com', 60));

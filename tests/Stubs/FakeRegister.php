@@ -33,11 +33,17 @@ class FakeRegister
      */
     public function send($path, array $payload, array $options = array())
     {
+        if (!empty($this->modx->failRegisterSend)) {
+            return false;
+        }
+
         $this->modx->lastRegisterTtl = isset($options['ttl']) ? (int) $options['ttl'] : null;
         foreach ($payload as $hash => $entry) {
             $this->entries[$hash] = $entry;
             $this->modx->registryEntries[$hash] = $entry;
         }
+
+        return true;
     }
 
     /**

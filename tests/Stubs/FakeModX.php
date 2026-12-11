@@ -32,6 +32,9 @@ class FakeModX extends modX
     /** @var int|null */
     public $lastRegisterTtl = null;
 
+    /** @var bool make FakeRegister::send() fail without storing (#272) */
+    public $failRegisterSend = false;
+
     /** @var string|null modX property from config.inc.php, not a system setting */
     public $site_id = null;
 
