@@ -14,6 +14,15 @@ class sxSubscribeRegistry
     const RATE_LIMIT_PREFIX = 'rate:';
 
     /**
+     * Owner token of the most recent successful claim in this request (#271),
+     * mirroring sxQueueClaim::lastClaimToken(). Lets release() tell its own
+     * window entries from a successor's instead of deleting blindly.
+     *
+     * @var string
+     */
+    private static $lastClaimToken = '';
+
+    /**
      * @param object $xpdo
      * @param string $hash
      * @param array $entry
@@ -183,22 +192,28 @@ class sxSubscribeRegistry
      * @param string $email
      * @param int $window
      * @param int $newsletterId
+     * @param string $owner claim owner token; empty for direct touches
      * @return bool
      */
-    public static function touchConfirmRateLimit($xpdo, $email, $window, $newsletterId = 0)
+    public static function touchConfirmRateLimit($xpdo, $email, $window, $newsletterId = 0, $owner = '')
     {
         $window = (int) $window;
         if ($window < 1) {
             return true;
         }
 
+        $entry = array(
+            'email' => sxSubscriberMatch::normalizeEmail($email),
+            'type' => 'confirm_limit',
+        );
+        if ((string) $owner !== '') {
+            $entry['owner'] = (string) $owner;
+        }
+
         return self::store(
             $xpdo,
             self::rateLimitKey($email, $newsletterId),
-            array(
-                'email' => sxSubscriberMatch::normalizeEmail($email),
-                'type' => 'confirm_limit',
-            ),
+            $entry,
             $window
         );
     }
@@ -221,6 +236,7 @@ class sxSubscribeRegistry
     public static function claimConfirmRateLimit($xpdo, $email, $window, $newsletterId = 0, $ip = '')
     {
         $window = (int) $window;
+        self::$lastClaimToken = '';
         if ($window < 1) {
             return true;
         }
@@ -233,9 +249,13 @@ class sxSubscribeRegistry
             $allowed = !self::isIpRateLimited($xpdo, $ip, $window, $newsletterId);
         }
         if ($allowed) {
-            $allowed = self::touchConfirmRateLimit($xpdo, $email, $window, $newsletterId);
+            $owner = self::newClaimOwnerToken();
+            $allowed = self::touchConfirmRateLimit($xpdo, $email, $window, $newsletterId, $owner);
             if ($allowed && $ip !== '') {
-                self::touchIpRateLimit($xpdo, $ip, $window, $newsletterId);
+                self::touchIpRateLimit($xpdo, $ip, $window, $newsletterId, $owner);
+            }
+            if ($allowed) {
+                self::$lastClaimToken = $owner;
             }
         }
 
@@ -245,20 +265,83 @@ class sxSubscribeRegistry
     }
 
     /**
+     * Owner token minted by the last successful claim in this request (#271).
+     *
+     * @return string
+     */
+    public static function lastClaimToken()
+    {
+        return self::$lastClaimToken;
+    }
+
+    /**
+     * @return string
+     */
+    private static function newClaimOwnerToken()
+    {
+        try {
+            return bin2hex(random_bytes(16));
+        } catch (Throwable $e) {
+            return uniqid('sec_', true);
+        }
+    }
+
+    /**
      * Allow immediate retry after transient send failures.
+     *
+     * Takes the same locks as claim() (#271): a release interleaving with a
+     * concurrent claim's consume/restore used to resurrect the released
+     * entry, and a late release deleted a successor's fresh entry. With an
+     * owner token only entries minted by that claim are removed; anything
+     * else under the keys is restored untouched. An empty owner keeps the
+     * legacy unconditional consume for entries minted before this change.
      *
      * @param object $xpdo
      * @param string $email
      * @param int $newsletterId
      * @param string $ip
+     * @param string $owner
      * @return void
      */
-    public static function releaseConfirmRateLimit($xpdo, $email, $newsletterId = 0, $ip = '')
+    public static function releaseConfirmRateLimit($xpdo, $email, $newsletterId = 0, $ip = '', $owner = '')
     {
-        self::consume($xpdo, self::rateLimitKey($email, $newsletterId));
-        if (trim((string) $ip) !== '') {
-            self::consume($xpdo, self::ipRateLimitKey($ip, $newsletterId));
+        $ip = trim((string) $ip);
+        $locks = self::acquireRateLimitLocks($email, $newsletterId, $ip);
+
+        self::releaseRateLimitEntry($xpdo, self::rateLimitKey($email, $newsletterId), (string) $owner);
+        if ($ip !== '') {
+            self::releaseRateLimitEntry($xpdo, self::ipRateLimitKey($ip, $newsletterId), (string) $owner);
         }
+
+        self::releaseRateLimitLocks($locks);
+    }
+
+    /**
+     * Delete one window entry only if it belongs to the claiming owner.
+     *
+     * @param object $xpdo
+     * @param string $key
+     * @param string $owner
+     * @return void
+     */
+    private static function releaseRateLimitEntry($xpdo, $key, $owner)
+    {
+        $entry = self::consume($xpdo, $key);
+        if ($entry === null) {
+            return;
+        }
+        $entryOwner = isset($entry['owner']) ? (string) $entry['owner'] : null;
+        $isLegacyPair = ($entryOwner === null && $owner === '');
+        if ($entryOwner !== $owner && !$isLegacyPair) {
+            // Owned by a successor (or a legacy entry released with a token
+            // it cannot prove): put it back untouched. Only a matching pair
+            // deletes — an empty-owner release never removes an owned entry,
+            // e.g. when this request claimed with window=0 (#271 review).
+            self::restore($xpdo, $key, $entry);
+
+            return;
+        }
+        // Exact owner match (including legacy ownerless entry + empty owner).
     }
 
     /**
@@ -286,14 +369,20 @@ class sxSubscribeRegistry
      * @param string $ip
      * @param int $window
      * @param int $newsletterId
+     * @param string $owner claim owner token; empty for direct touches
      * @return bool
      */
-    protected static function touchIpRateLimit($xpdo, $ip, $window, $newsletterId = 0)
+    protected static function touchIpRateLimit($xpdo, $ip, $window, $newsletterId = 0, $owner = '')
     {
+        $entry = array('ip' => $ip, 'type' => 'confirm_ip_limit');
+        if ((string) $owner !== '') {
+            $entry['owner'] = (string) $owner;
+        }
+
         return self::store(
             $xpdo,
             self::ipRateLimitKey($ip, $newsletterId),
-            array('ip' => $ip, 'type' => 'confirm_ip_limit'),
+            $entry,
             (int) $window
         );
     }

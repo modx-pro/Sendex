@@ -72,9 +72,16 @@ class SnippetSubscribeConfirmContractTest extends TestCase
         $this->assertStringContainsString('$newsletterId,', $source);
         $this->assertStringContainsString('$clientIp', $source);
         $this->assertStringContainsString(
-            "sxSubscribeRegistry::releaseConfirmRateLimit(\$modx, \$email, \$newsletterId, \$clientIp)",
+            "sxSubscribeRegistry::releaseConfirmRateLimit(\$modx, \$email, \$newsletterId, \$clientIp, \$claimOwner)",
             $source
         );
+        // Anonymous guests claim before subscribeGuest() stores any hash,
+        // so a denied claim leaves no orphan confirm-hash behind (#271).
+        $claimPos = strpos($source, 'sxSubscribeRegistry::claimConfirmRateLimit(');
+        $guestPos = strpos($source, '$guestResult = $newsletter->subscribeGuest(');
+        $this->assertNotFalse($claimPos);
+        $this->assertNotFalse($guestPos);
+        $this->assertLessThan($guestPos, $claimPos);
     }
 
     public function testSnippetDoesNotRevealAlreadySubscribedToGuests()

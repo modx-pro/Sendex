@@ -114,6 +114,40 @@ class SubscribeConfirmTest extends TestCase
         $this->assertSame(0, $outcome['subscribed']);
     }
 
+    public function testAlreadySubscribedOutcomeWithPreClaimDoesNotClaimAgain()
+    {
+        // The snippet claims before resolving the status (#271): the outcome
+        // must reuse that claim instead of touching the window twice.
+        $this->assertTrue(sxSubscribeRegistry::claimConfirmRateLimit(
+            $this->modx,
+            'guest@example.com',
+            60,
+            10,
+            '203.0.113.5'
+        ));
+
+        $outcome = sxSubscribeConfirm::alreadySubscribedOutcome(
+            $this->modx,
+            'guest@example.com',
+            60,
+            10,
+            '203.0.113.5',
+            false,
+            true
+        );
+
+        $this->assertSame('sendex_subscribe_email_subscribed', $outcome['message']);
+        $this->assertSame(1, $outcome['subscribed']);
+        // The single pre-claim is still in force for the next probe.
+        $this->assertFalse(sxSubscribeRegistry::claimConfirmRateLimit(
+            $this->modx,
+            'guest@example.com',
+            60,
+            10,
+            '203.0.113.5'
+        ));
+    }
+
     public function testAlreadySubscribedAuthenticatedUserKeepsExplicitHint()
     {
         $outcome = sxSubscribeConfirm::alreadySubscribedOutcome(
