@@ -42,6 +42,7 @@ Snippet properties:
   tplSubscribeAuth  tpl.Sendex.subscribe.auth
   tplSubscribeGuest tpl.Sendex.subscribe.guest
   tplUnsubscribe    tpl.Sendex.unsubscribe
+  tplConfirm        tpl.Sendex.confirm
   tplActivate       tpl.Sendex.activate
   confirmEmail      system sendex_confirm_email (default 1)
   confirmRateLimit  system sendex_confirm_rate_limit (default 60)

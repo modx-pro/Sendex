@@ -15,6 +15,10 @@ $tmp = array(
         'file'        => 'unsubscribe',
         'description' => '',
     ),
+    'tpl.Sendex.confirm'         => array(
+        'file'        => 'confirm',
+        'description' => '',
+    ),
     'tpl.Sendex.activate'        => array(
         'file'        => 'activate',
         'description' => '',

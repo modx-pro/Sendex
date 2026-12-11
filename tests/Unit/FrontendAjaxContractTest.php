@@ -23,6 +23,7 @@ class FrontendAjaxContractTest extends TestCase
             'chunk.subscribe.guest.tpl',
             'chunk.subscribe.auth.tpl',
             'chunk.unsubscribe.tpl',
+            'chunk.confirm.tpl',
         );
 
         foreach ($files as $file) {

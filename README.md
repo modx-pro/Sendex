@@ -115,6 +115,7 @@ Assign the policy to a user group in the manager ACL, or create your own policy 
 | `tplSubscribeAuth` | `tpl.Sendex.subscribe.auth` | Chunk for logged-in users |
 | `tplSubscribeGuest` | `tpl.Sendex.subscribe.guest` | Chunk for guests |
 | `tplUnsubscribe` | `tpl.Sendex.unsubscribe` | Unsubscribe chunk |
+| `tplConfirm` | `tpl.Sendex.confirm` | Chunk with the confirmation form shown when a confirm link is opened with GET (only the form's POST subscribes) |
 | `tplActivate` | `tpl.Sendex.activate` | Confirmation email chunk |
 | `confirmEmail` | system `sendex_confirm_email` (default `1`) | Guest flow: `1` = confirm link by email; `0` = subscribe immediately |
 | `confirmRateLimit` | system `sendex_confirm_rate_limit` (default `60`) | Seconds between confirmation emails per address and newsletter, plus a per-IP window that is also scoped by newsletter; `0` disables |
