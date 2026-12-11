@@ -156,6 +156,22 @@ class QueueSenderTest extends TestCase
         $this->assertSame(1, $stats['remaining']);
     }
 
+    public function testQueueLimitFloorsEmptyAndNonPositiveSettings()
+    {
+        // A present-but-empty/zero setting must not become unlimited (#278).
+        $modx = new FakeModX();
+        $this->assertSame(100, sxQueueSender::queueLimit($modx));
+
+        $modx->options['sendex_queue_limit'] = '0';
+        $this->assertSame(100, sxQueueSender::queueLimit($modx));
+
+        $modx->options['sendex_queue_limit'] = -5;
+        $this->assertSame(100, sxQueueSender::queueLimit($modx));
+
+        $modx->options['sendex_queue_limit'] = 7;
+        $this->assertSame(7, sxQueueSender::queueLimit($modx));
+    }
+
     public function testFlushStopOnErrorContinuesAfterPluginSkip()
     {
         $this->addQueue(1);

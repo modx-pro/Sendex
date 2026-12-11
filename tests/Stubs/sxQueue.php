@@ -21,6 +21,25 @@ class sxQueue extends xPDOSimpleObject
         if ($this->xpdo instanceof FakeModX && !empty($this->xpdo->queueSaveFail)) {
             return false;
         }
+        if (
+            $this->xpdo instanceof FakeModX
+            && !empty($this->xpdo->queueSaveDuplicateForEmail)
+            && (string) $this->get('email_to') === (string) $this->xpdo->queueSaveDuplicateForEmail
+        ) {
+            if (!empty($this->xpdo->queueSaveDuplicateSilent)) {
+                // ERRMODE_SILENT shape: xPDO logs and save() returns false,
+                // while the concurrent winner's row is already persisted.
+                $winner = clone $this;
+                $winner->set('id', 999);
+                $this->xpdo->queues[] = $winner;
+
+                return false;
+            }
+            throw new RuntimeException(
+                "Duplicate entry '" . $this->get('email_to') . "' for key 'hash'",
+                23000
+            );
+        }
 
         if ($this->xpdo instanceof FakeModX) {
             if (!$this->get('id')) {

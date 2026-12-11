@@ -49,7 +49,7 @@ sendexBootstrap($modx);
 
 try {
     sxQueueSender::flush($modx, array(
-        'limit'     => $modx->getOption('sendex_queue_limit', null, 100, true),
+        'limit'     => sxQueueSender::queueLimit($modx),
         'logErrors' => true,
     ));
 } catch (Throwable $e) {

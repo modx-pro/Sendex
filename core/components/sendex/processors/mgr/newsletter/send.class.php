@@ -32,7 +32,7 @@ class sxNewsletterSendProcessor extends sxSendexProcessor
         }
 
         $options = array(
-            'limit' => (int) $this->modx->getOption('sendex_queue_limit', null, 100, true),
+            'limit' => sxQueueSender::queueLimit($this->modx),
         );
         // The mgr progress loop calls the processor repeatedly: queue once, then only send (#179).
         if ($this->getProperty('skip_queue')) {

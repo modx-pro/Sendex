@@ -92,6 +92,22 @@ class QueueSendProcessorTest extends TestCase
         $this->assertSame(1, $response['object']['remaining']);
     }
 
+    public function testSendProcessorRespectsLimitAndReportsRemaining()
+    {
+        $this->addQueue(1);
+        $this->addQueue(2);
+        $this->addQueue(3);
+        $this->modx->options['sendex_queue_limit'] = 2;
+
+        $processor = new sxQueueSendProcessor($this->modx, array('ids' => '1,2,3'));
+        $response = $processor->process();
+
+        $this->assertTrue($response['success']);
+        $this->assertSame(2, $response['object']['sent']);
+        $this->assertSame(1, $response['object']['remaining']);
+        $this->assertTrue($this->hasQueueId(3), 'rows beyond the batch limit must stay queued');
+    }
+
     public function testProcessorsDelegateToQueueSender()
     {
         $send = file_get_contents(

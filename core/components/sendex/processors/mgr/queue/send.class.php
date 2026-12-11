@@ -25,15 +25,13 @@ class sxQueueSendProcessor extends sxSendexProcessor
 
         $stats = sxQueueSender::flush($this->modx, array(
             'criteria'    => array('id:IN' => $ids),
+            'limit'       => sxQueueSender::queueLimit($this->modx),
             'stopOnError' => true,
         ));
+        $data = sxQueueSender::summary($stats);
 
         if ($stats['firstError'] !== null) {
-            return $this->failure($this->escapeHtml($stats['firstError']), array(
-                'sent'    => $stats['sent'],
-                'skipped' => $stats['skipped'],
-                'failed'  => $stats['failed'],
-            ));
+            return $this->failure($this->escapeHtml($stats['firstError']), $data);
         }
 
         $message = $this->modx->lexicon('sendex_queue_send_success', array(
@@ -41,11 +39,7 @@ class sxQueueSendProcessor extends sxSendexProcessor
             'skipped' => $stats['skipped'],
         ));
 
-        return $this->success($this->escapeHtml($message), array(
-            'sent'    => $stats['sent'],
-            'skipped' => $stats['skipped'],
-            'failed'  => $stats['failed'],
-        ));
+        return $this->success($this->escapeHtml($message), $data);
     }
 }
 

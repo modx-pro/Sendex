@@ -86,16 +86,23 @@ Ext.extend(Sendex.grid.Queues,MODx.grid.Grid, Ext.apply({
     }
 
     ,sendQueue: function(btn,e,row) {
-        this.ajaxWithSelection({
-            emptyLex: 'sendex_queue_err_ns',
+        // Bounded batches like sendAll (#278): selected rows may span grid
+        // pages, so one request must not flush them all unbounded.
+        const ids = this.requireSelectedIds('sendex_queue_err_ns');
+        if (!ids) {
+            return;
+        }
+        const grid = this;
+        Sendex.utils.confirmBatches({
+            title: _('sendex_queues_send'),
+            text: _('sendex_queues_send_confirm'),
             params: {
-                action: 'mgr/queue/send'
+                action: 'mgr/queue/send',
+                ids: ids.join(',')
             },
-            listeners: {
-                success: {fn:function(r) {
-                    Sendex.utils.showSuccessStatus(r);
-                    this.refresh();
-                },scope:this}
+            onComplete: function(totals) {
+                Sendex.utils.showBatchResult(totals);
+                grid.refresh();
             }
         });
     }
