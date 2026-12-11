@@ -169,8 +169,6 @@ class PackageSettingsContractTest extends TestCase
         // MODX extracts all properties into variables; these are read directly.
         $names = array_merge($names, array('id', 'showInactive', 'linkTTL'));
 
-        // This one is a system setting override, packaged in transport.settings.php.
-        $names = array_diff($names, array('sendex_unsubscribe_require_confirm'));
         sort($names);
 
         return array_values(array_unique($names));

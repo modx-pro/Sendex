@@ -47,6 +47,10 @@ $tmp = array(
         'type'  => 'combo-boolean',
         'value' => '',
     ),
+    'sendex_unsubscribe_require_confirm' => array(
+        'type'  => 'combo-boolean',
+        'value' => '',
+    ),
     'loadJs'            => array(
         'type'  => 'combo-boolean',
         'value' => true,

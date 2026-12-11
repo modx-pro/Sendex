@@ -120,6 +120,7 @@ Assign the policy to a user group in the manager ACL, or create your own policy 
 | `confirmEmail` | system `sendex_confirm_email` (default `1`) | Guest flow: `1` = confirm link by email; `0` = subscribe immediately |
 | `confirmRateLimit` | system `sendex_confirm_rate_limit` (default `60`) | Seconds between confirmation emails per address and newsletter, plus a per-IP window that is also scoped by newsletter; `0` disables |
 | `csrfProtect` | system `sendex_csrf_protect` (default `1`) | Validate the `sendex_csrf` token on subscribe/unsubscribe |
+| `sendex_unsubscribe_require_confirm` | system `sendex_unsubscribe_require_confirm` (default `1`) | Per-widget override: require the confirmation form for GET unsubscribe links; empty = system setting |
 | `loadJs` | `1` | Register `assets/components/sendex/js/web/sendex.js` for AJAX forms |
 | `widgetKey` | *(empty)* | Optional key when several `[[!Sendex]]` widgets share one page; must match hidden `sendex_widget_key` in the form |
 | `linkTTL` | `1800` | Lifetime of the subscription confirmation link, in seconds |

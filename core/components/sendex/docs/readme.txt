@@ -47,6 +47,7 @@ Snippet properties:
   confirmEmail      system sendex_confirm_email (default 1)
   confirmRateLimit  system sendex_confirm_rate_limit (default 60)
   csrfProtect       system sendex_csrf_protect (default 1)
+  sendex_unsubscribe_require_confirm  system sendex_unsubscribe_require_confirm (default 1)
   loadJs            1        Register the frontend sendex.js
   widgetKey         (empty)  Scope a widget on multi-widget pages
   linkTTL           1800     Confirmation link lifetime, seconds
