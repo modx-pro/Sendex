@@ -56,10 +56,13 @@ if (!$newsletter->active && empty($showInactive) && !$isCodeUnsubscribeRequest) 
 
 // #180: a plain GET from the letter only shows the confirmation form; mail
 // link scanners (Safe Links, Mimecast) must not unsubscribe the recipient.
-$requireUnsubscribeConfirm = sxSubscribeAjaxResponse::parseEnabled(
-    $modx->getOption('sendex_unsubscribe_require_confirm', $scriptProperties, true),
-    true
-);
+// The packaged snippet property defaults to '' ("use the system setting"),
+// so an empty per-widget value falls through to sendex_unsubscribe_require_confirm (#287).
+$unsubscribeConfirmValue = $modx->getOption('sendex_unsubscribe_require_confirm', $scriptProperties, '');
+if ($unsubscribeConfirmValue === '' || $unsubscribeConfirmValue === null) {
+    $unsubscribeConfirmValue = $modx->getOption('sendex_unsubscribe_require_confirm', null, true);
+}
+$requireUnsubscribeConfirm = sxSubscribeAjaxResponse::parseEnabled($unsubscribeConfirmValue, true);
 $unsubscribeMode = sxUnsubscribeRequest::mode($_REQUEST, $_SERVER, $requireUnsubscribeConfirm);
 $isOneClickUnsubscribe = $unsubscribeMode === sxUnsubscribeRequest::MODE_ONE_CLICK;
 $showUnsubscribeConfirm = false;
