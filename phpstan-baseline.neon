@@ -73,12 +73,6 @@ parameters:
 			path: core/components/sendex/model/sendex/sxnewsletterlistquery.class.php
 
 		-
-			message: '#^Call to static method prepare\(\) on an unknown class SendexLikeQuery\.$#'
-			identifier: class.notFound
-			count: 1
-			path: core/components/sendex/model/sendex/sxnewsletterlistquery.class.php
-
-		-
 			message: '#^Access to an undefined property sxNewsletter\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 1
@@ -111,12 +105,6 @@ parameters:
 		-
 			message: '#^Call to an undefined method sxQueue\:\:isNew\(\)\.$#'
 			identifier: method.notFound
-			count: 1
-			path: core/components/sendex/model/sendex/sxqueue.class.php
-
-		-
-			message: '#^Call to an undefined static method xPDOSimpleObject\:\:save\(\)\.$#'
-			identifier: staticMethod.notFound
 			count: 1
 			path: core/components/sendex/model/sendex/sxqueue.class.php
 
@@ -161,9 +149,3 @@ parameters:
 			identifier: class.notFound
 			count: 1
 			path: core/components/sendex/model/sendex/sxqueuesender.class.php
-
-		-
-			message: '#^Call to an undefined static method xPDOSimpleObject\:\:save\(\)\.$#'
-			identifier: staticMethod.notFound
-			count: 1
-			path: core/components/sendex/model/sendex/sxsubscriber.class.php

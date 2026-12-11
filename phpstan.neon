@@ -3,7 +3,12 @@ includes:
 
 parameters:
     level: 3
+    # Processors included since #285. Elements (procedural snippets executed
+    # in MODX page context) and _build (package-build transport scripts) stay
+    # out of scope on purpose: their errors are MODX-context stub gaps, not
+    # signal, and would only grow the baseline.
     paths:
         - core/components/sendex/model/sendex
+        - core/components/sendex/processors
     bootstrapFiles:
         - tests/bootstrap.php

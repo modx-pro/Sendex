@@ -94,6 +94,26 @@ class CiHardeningContractTest extends TestCase
         $this->assertFileExists($root . '/eslint.config.js');
     }
 
+    public function testStaticAnalysisCoversProcessorsAndGateStepsCannotBeSilenced()
+    {
+        $phpstan = file_get_contents(dirname(__DIR__, 2) . '/phpstan.neon');
+        $workflow = $this->read('.github/workflows/php.yml');
+        $release = $this->read('.github/workflows/release.yml');
+
+        // The "PHPStan" job must actually analyze the processors, not only
+        // the model layer (#285). Elements/snippets and _build stay out of
+        // scope on purpose (procedural MODX-context code, package-build
+        // transport scripts) — documented in phpstan.neon.
+        $this->assertStringContainsString('- core/components/sendex/processors', $phpstan);
+        $this->assertStringContainsString('- core/components/sendex/model/sendex', $phpstan);
+
+        // A silenced gate step would pass substring contract checks while
+        // never failing CI (#285): forbid continue-on-error in workflows
+        // that gate merges and releases.
+        $this->assertStringNotContainsString('continue-on-error', $workflow);
+        $this->assertStringNotContainsString('continue-on-error', $release);
+    }
+
     public function testReleaseWorkflowChecksTagAgainstPackageVersion()
     {
         $release = $this->read('.github/workflows/release.yml');

@@ -27,7 +27,8 @@ class sxNewsletterSendProcessor extends sxSendexProcessor
         }
 
         /** @var sxNewsletter|null $newsletter */
-        if (!$newsletter = $this->modx->getObject('sxNewsletter', $id)) {
+        $newsletter = $this->modx->getObject('sxNewsletter', $id);
+        if (!$newsletter) {
             return $this->failure($this->modx->lexicon('sendex_newsletter_err_nf'));
         }
 

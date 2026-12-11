@@ -61,6 +61,14 @@ jobs:
         if: matrix.coverage == 'pcov'
         run: vendor/bin/phpunit --coverage-clover build/logs/clover.xml
 
+      # Coverage is report-only (no threshold gate): surface the percentage
+      # in the run summary so a silent drop stays visible (#285).
+      - name: Report line coverage
+        if: matrix.coverage == 'pcov'
+        run: |
+          LINE="$(php -r 'if (!file_exists("build/logs/clover.xml")) { echo "n/a (no clover report)"; exit; } $x = simplexml_load_file("build/logs/clover.xml"); $m = $x->project->metrics; $t = (int) $m["statements"]; $c = (int) $m["coveredstatements"]; printf($t > 0 ? "%.1f%% of %d statements" : "n/a (no statements)", $t > 0 ? 100 * $c / $t : 0, $t);')"
+          echo "Line coverage: $LINE" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload coverage artifact
         if: matrix.coverage == 'pcov'
         uses: actions/upload-artifact@v4
@@ -135,6 +143,10 @@ jobs:
   integration:
     name: Integration (MODX ${{ matrix.modx }})
     runs-on: ubuntu-latest
+    # Deliberately narrower than the unit matrix (#285): only the supported
+    # MODX/PHP pairings run a real install today (2.8.8 on PHP 8.1, 3.2.4 on
+    # PHP 8.2). PHP 7.4 and 8.3-8.5 are covered at unit/syntax level only
+    # until the MODX releases support them in integration installs.
     strategy:
       fail-fast: false
       matrix:
