@@ -18,7 +18,7 @@ Build/package notes:
 ## Features
 
 - Newsletters and subscribers in the manager
-- Add users one by one or from a MODX user group (active and unblocked accounts only)
+- Add users one by one, from a MODX user group (active and unblocked accounts only), or import a list of email addresses in bulk
 - Guest subscribe with email confirmation; authenticated users subscribe directly
 - Prefetch-safe confirmation form (GET renders it, POST subscribes) and unsubscribe form (GET renders it unless `sendex_unsubscribe_require_confirm` is disabled)
 - RFC 8058 `List-Unsubscribe` headers with one-click unsubscribe for supporting mail clients when the unsubscribe URL is HTTPS
