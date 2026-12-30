@@ -31,7 +31,7 @@ class NewsletterGroupSubscribeTest extends TestCase
         ));
         $this->modx->subscribers[] = $existing;
 
-        $plan = sxNewsletterGroupSubscribe::plan(
+        $plan = sxNewsletterBulkSubscribe::plan(
             array(array(
                 'user_id'  => 5,
                 'username' => 'alice',
@@ -57,7 +57,7 @@ class NewsletterGroupSubscribeTest extends TestCase
         ));
         $this->modx->subscribers[] = $existing;
 
-        $plan = sxNewsletterGroupSubscribe::plan(
+        $plan = sxNewsletterBulkSubscribe::plan(
             array(array(
                 'user_id'  => 9,
                 'username' => 'bob',
@@ -83,7 +83,7 @@ class NewsletterGroupSubscribeTest extends TestCase
         ));
         $this->modx->subscribers[] = $existing;
 
-        $plan = sxNewsletterGroupSubscribe::plan(
+        $plan = sxNewsletterBulkSubscribe::plan(
             array(array(
                 'user_id'  => 8,
                 'username' => 'carol',
@@ -102,7 +102,7 @@ class NewsletterGroupSubscribeTest extends TestCase
 
     public function testPlanReportsInvalidEmail()
     {
-        $plan = sxNewsletterGroupSubscribe::plan(
+        $plan = sxNewsletterBulkSubscribe::plan(
             array(array(
                 'user_id'  => 3,
                 'username' => 'bad',

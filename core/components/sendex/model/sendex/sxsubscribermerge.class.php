@@ -118,19 +118,18 @@ class sxSubscriberMerge
             return array();
         }
 
-        $q = $xpdo->newQuery('sxSubscriber');
-        $q->where(array(
-            'user_id' => 0,
-            array(
-                'email' => $email,
-                'OR:email:=' => $email,
-            ),
-        ));
-
-        $rows = $xpdo->getCollection('sxSubscriber', $q);
+        $rows = $xpdo->getCollection('sxSubscriber', array('user_id' => 0));
         if (!is_array($rows)) {
             return array();
         }
-        return $rows;
+
+        $out = array();
+        foreach ($rows as $subscriber) {
+            if (strcasecmp((string) $subscriber->get('email'), $email) === 0) {
+                $out[] = $subscriber;
+            }
+        }
+
+        return $out;
     }
 }

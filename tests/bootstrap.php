@@ -34,10 +34,12 @@ require_once __DIR__ . '/Stubs/xPDOObject.php';
 require_once __DIR__ . '/Stubs/xPDOQuery.php';
 
 require_once dirname(__DIR__) . '/core/components/sendex/model/sendex/sxnewsletter.class.php';
+require_once dirname(__DIR__) . '/core/components/sendex/model/sendex/sxnewsletterbulksubscribe.class.php';
 require_once dirname(__DIR__) . '/core/components/sendex/model/sendex/sxqueuesender.class.php';
 require_once __DIR__ . '/Support/TestableNewsletter.php';
 
 require_once dirname(__DIR__) . '/core/components/sendex/processors/mgr/sendexprocessor.class.php';
 require_once dirname(__DIR__) . '/core/components/sendex/processors/mgr/newsletter/subscriber/create.class.php';
 require_once dirname(__DIR__) . '/core/components/sendex/processors/mgr/newsletter/subscriber/add_group.class.php';
+require_once dirname(__DIR__) . '/core/components/sendex/processors/mgr/newsletter/subscriber/import.class.php';
 require_once dirname(__DIR__) . '/core/components/sendex/processors/mgr/newsletter/subscriber/remove.class.php';

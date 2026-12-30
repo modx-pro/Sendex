@@ -418,6 +418,14 @@ Sendex.grid.NewsletterSubscribers = function(config) {
             listeners: {
                 'click': {fn: this.exportSubscribers, scope: this}
             }
+        },{
+            xtype: 'button',
+            text: '<i class="icon icon-download"></i> ' + _('sendex_btn_subscribers_import'),
+            id: 'sendex-import-form',
+            cls: 'x-btn-restore-all',
+            listeners: {
+                'click': {fn: this.importSubscribers, scope: this}
+            }
         }
         ,'->'
         ,Sendex.utils.getSearchField(this)
@@ -485,6 +493,17 @@ Ext.extend(Sendex.grid.NewsletterSubscribers,MODx.grid.Grid, Ext.apply({
             }
             throw err;
         }
+    }
+
+    ,importSubscribers: function() {
+        var win = MODx.load({
+            xtype: 'sendex-window-subscribers-import'
+            ,newsletter_id: this.config.record.id
+            ,listeners: {
+                'success': {fn: function() { this.refresh(); }, scope: this}
+            }
+        });
+        win.show();
     }
 
     ,removeSubscriber:function(btn,e) {
@@ -641,4 +660,32 @@ Ext.extend(Sendex.grid.NewsletterSubscribers,MODx.grid.Grid, Ext.apply({
     }
 
 }, Sendex.grid.SelectionMixin));
+
+Sendex.window.ImportSubscribers = function(config) {
+    config = config || {};
+    Ext.applyIf(config, {
+        title: _('sendex_subscribers_import')
+        ,id: 'sendex-window-subscribers-import'
+        ,width: 500
+        ,url: Sendex.config.connector_url
+        ,action: 'mgr/newsletter/subscriber/import'
+        ,fields: [
+            {xtype: 'hidden', name: 'newsletter_id', value: config.newsletter_id}
+            ,{xtype: 'textarea', fieldLabel: _('sendex_subscribers_import_emails'), name: 'emails', anchor: '100%', height: 200}
+        ]
+        ,buttons: [{
+            text: config.saveBtnText || _('save')
+            ,scope: this
+            ,handler: function() { this.submit(); }
+        },{
+            text: config.cancelBtnText || _('cancel')
+            ,scope: this
+            ,handler: function() { this.hide(); }
+        }]
+    });
+    Sendex.window.ImportSubscribers.superclass.constructor.call(this, config);
+};
+Ext.extend(Sendex.window.ImportSubscribers, MODx.Window);
+Ext.reg('sendex-window-subscribers-import', Sendex.window.ImportSubscribers);
+
 Ext.reg('sendex-grid-newsletter-subscribers',Sendex.grid.NewsletterSubscribers);

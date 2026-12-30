@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0-pl] - 2026-12-30
+
+### Added
+- [#import] Bulk import of subscriber email addresses: a new "Import" button in the newsletter subscriber grid opens a window where a list of addresses (one per line, comma- or semicolon-separated) can be pasted and added to the newsletter in one operation. Inactive MODX users are imported as guest subscribers so they still receive the mailing; guest rows are promoted onto the user on activation. Blocked addresses are skipped. New processor `mgr/newsletter/subscriber/import` (`sendex_manage` permission), new model classes `sxNewsletterSubscriberImport` and `sxNewsletterBulkSubscribe`, and en/ru lexicon keys.
+
+### Changed
+- [#import] Shared bulk-subscribe logic (fetch existing, plan, promote guest rows, chunked insert) moved from `sxNewsletterGroupSubscribe` into `sxNewsletterBulkSubscribe`; `subscribeGroup()` now delegates to it. `sxSubscriberMerge::findGuestRows` matches addresses case-insensitively.
+
+### Fixed
+- [#import] Code review: empty-after-parse input now reports `sendex_subscribers_import_empty`; `added` count is no longer inflated on a failed chunk; case-insensitive email deduplication in `fetchExistingSubscribers`; blocked users are excluded from import.
+
 ## [2.1.0-pl] - 2026-12-11
 
 ### Added

@@ -72,7 +72,7 @@ class GuestEmailValidationTest extends TestCase
 
     public function testGroupPlanRejectsHtmlEmail()
     {
-        $plan = sxNewsletterGroupSubscribe::plan(
+        $plan = sxNewsletterBulkSubscribe::plan(
             array($this->member('member', self::PAYLOAD)),
             10,
             array(),
@@ -87,7 +87,7 @@ class GuestEmailValidationTest extends TestCase
 
     public function testGroupPlanStillAcceptsValidEmail()
     {
-        $plan = sxNewsletterGroupSubscribe::plan(
+        $plan = sxNewsletterBulkSubscribe::plan(
             array($this->member('member', 'member@example.com')),
             10,
             array(),
